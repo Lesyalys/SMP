@@ -25,6 +25,13 @@ import {
   createDiagnosisTactic,
   updateDiagnosisTacticText,
   unlinkDiagnosisTactic,
+  addToSmp,
+  hideSmpNode,
+  showSmpNode,
+  removeFromSmp,
+  createIcd10Node,
+  updateIcd10Node,
+  deleteIcd10Subtree,
 } from "../DB/queries.ts";
 import type {
   DiseaseTemplateFull,
@@ -50,12 +57,24 @@ import {
   type TacticsDrafts,
 } from "./call-card/types.ts";
 
+type Props = {
+  onBack: () => void;
+  initialSelected?: Icd10Item | null;
+};
+
 const emptyTemplateDraft: TemplateDraft = {
   COMPLAINTS: "",
   ANAMNESIS: "",
   OBJECTIVELY: "",
   LOCAL_STATUS: "",
 };
+
+/**
+ * Разрешённые одиночные листья, которые могут не иметь детей в SMP_ICD10,
+ * но должны отображаться как корни (например, Z51.9 — «Другая медицинская помощь»).
+ * При необходимости расширьте список.
+ */
+const ALLOWED_ROOT_LEAVES = new Set<string>(["Z51.9"]);
 
 function templateToDraft(tpl: DiseaseTemplateFull | null): TemplateDraft {
   return {
@@ -72,7 +91,22 @@ function tacticsToDrafts(tactics: DiagnosisTactic[]): TacticsDrafts {
   return { drafts, newTactics: [], deletedTactics: [] };
 }
 
-export default function CallCardScreen({ onBack }: { onBack: () => void }) {
+/**
+ * Оставляет только те корни, у которых есть дети в SMP_ICD10
+ * (либо это разрешённый одиночный лист из ALLOWED_ROOT_LEAVES).
+ * Это ключевой фикс: пустые родительские группы (например, «Новообразования»)
+ * больше не попадают в дерево.
+ */
+function filterRootsWithChildren(
+  roots: Icd10Item[],
+  parentIds: Set<number>,
+): Icd10Item[] {
+  return roots.filter(
+    (r) => parentIds.has(r.ID) || ALLOWED_ROOT_LEAVES.has(r.MKB_CODE),
+  );
+}
+
+export default function CallCardScreen({ onBack, initialSelected }: Props) {
   const [query, setQuery] = useState("");
 
   const [nodes, setNodes] = useState<Record<string, Icd10Item[]>>({});
@@ -84,6 +118,22 @@ export default function CallCardScreen({ onBack }: { onBack: () => void }) {
   const [parentIdsLoaded, setParentIdsLoaded] = useState(false);
   const [searchResults, setSearchResults] = useState<Icd10Item[]>([]);
   const [searching, setSearching] = useState(false);
+
+  // Режим редактора дерева СМП
+  const [treeEditing, setTreeEditing] = useState(false);
+  const [treeFormOpen, setTreeFormOpen] = useState(false);
+  const [treeEditingNode, setTreeEditingNode] = useState<Icd10Item | null>(
+    null,
+  );
+  const [treeParentForNew, setTreeParentForNew] = useState<Icd10Item | null>(
+    null,
+  );
+  const [treeForm, setTreeForm] = useState({
+    MKB_CODE: "",
+    MKB_NAME: "",
+    REC_CODE: "",
+  });
+  const [treeSaving, setTreeSaving] = useState(false);
 
   const [selected, setSelected] = useState<Icd10Item | null>(null);
   const [smp, setSmp] = useState<SmpIcd10 | null>(null);
@@ -107,10 +157,8 @@ export default function CallCardScreen({ onBack }: { onBack: () => void }) {
   const [draftTactics, setDraftTactics] =
     useState<TacticsDrafts>(emptyTacticsDrafts);
 
-  // Модалка логина
   const [editorLoginOpen, setEditorLoginOpen] = useState(false);
 
-  // Модалка редактирования карточки препарата (ATX_AMBULANCE)
   const [editMed, setEditMed] = useState<{
     id: number;
     name: string | null;
@@ -123,16 +171,17 @@ export default function CallCardScreen({ onBack }: { onBack: () => void }) {
   const searchMode = query.trim().length >= 2;
   const { notify } = useToast();
 
-  // --- Загрузка корней ICD10 ---
+  // --- Загрузка корней СМП (только те, у кого есть дети в SMP_ICD10) ---
   useEffect(() => {
     let alive = true;
     (async () => {
       setLoadingNodes((s) => new Set(s).add("root"));
-      const [roots, parents] = await Promise.all([
+      const [allRoots, parents] = await Promise.all([
         fetchSmpChildren(null),
         fetchSmpParentIdsWithChildren(),
       ]);
       if (!alive) return;
+      const roots = filterRootsWithChildren(allRoots, parents);
       setNodes((n) => ({ ...n, root: roots }));
       setParentIds(parents);
       setParentIdsLoaded(true);
@@ -147,7 +196,7 @@ export default function CallCardScreen({ onBack }: { onBack: () => void }) {
     };
   }, []);
 
-  // --- Поиск ---
+  // --- Поиск (searchSmpIcd10 читает SMP_ICD10) ---
   useEffect(() => {
     const q = query.trim();
     if (q.length < 2) {
@@ -166,12 +215,157 @@ export default function CallCardScreen({ onBack }: { onBack: () => void }) {
     return () => clearTimeout(t);
   }, [query]);
 
+  // Открыть карту для переданного кода (из редактора МКБ)
+  useEffect(() => {
+    if (initialSelected) void loadTemplateFor(initialSelected);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialSelected]);
+
   const medications = useMemo(
     () => flattenConditions(medicationsRaw),
     [medicationsRaw],
   );
 
-  // --- Клик «Режим редактирования» ---
+  // --- Перезагрузка корней/ветки ---
+  async function reloadRoots() {
+    const [allRoots, parents] = await Promise.all([
+      fetchSmpChildren(null),
+      fetchSmpParentIdsWithChildren(),
+    ]);
+    const roots = filterRootsWithChildren(allRoots, parents);
+    setNodes((n) => ({ ...n, root: roots }));
+    setParentIds(parents);
+    setParentIdsLoaded(true);
+  }
+
+  async function reloadChildren(parentId: number | null) {
+    const children = await fetchSmpChildren(parentId);
+
+    if (parentId === null) {
+      // при перезагрузке корней отсекаем пустые родительские группы
+      const parents =
+        parentIdsLoaded && parentIds.size > 0
+          ? parentIds
+          : await fetchSmpParentIdsWithChildren();
+      if (parents !== parentIds) {
+        setParentIds(parents);
+        setParentIdsLoaded(true);
+      }
+      const roots = filterRootsWithChildren(children, parents);
+      setNodes((n) => ({ ...n, root: roots }));
+      return;
+    }
+
+    setNodes((n) => ({ ...n, [parentId]: children }));
+  }
+
+  // --- Режим редактора дерева ---
+  function openTreeCreate(parent: Icd10Item | null) {
+    setTreeEditingNode(null);
+    setTreeParentForNew(parent);
+    setTreeForm({ MKB_CODE: "", MKB_NAME: "", REC_CODE: "" });
+    setTreeFormOpen(true);
+  }
+  function openTreeEdit(item: Icd10Item) {
+    setTreeEditingNode(item);
+    setTreeParentForNew(null);
+    setTreeForm({
+      MKB_CODE: item.MKB_CODE,
+      MKB_NAME: item.MKB_NAME,
+      REC_CODE: item.REC_CODE ?? "",
+    });
+    setTreeFormOpen(true);
+  }
+
+  async function handleTreeSave() {
+    setTreeSaving(true);
+    try {
+      if (treeEditingNode) {
+        const ok = await updateIcd10Node(treeEditingNode.ID, {
+          MKB_CODE: treeForm.MKB_CODE,
+          MKB_NAME: treeForm.MKB_NAME,
+          REC_CODE: treeForm.REC_CODE,
+        });
+        if (!ok) throw new Error("Не удалось обновить узел");
+        notify("Узел обновлён", "success");
+      } else {
+        if (!treeForm.MKB_CODE.trim() || !treeForm.MKB_NAME.trim()) {
+          throw new Error("Код и название обязательны");
+        }
+        const res = await createIcd10Node({
+          parentId: treeParentForNew?.ID ?? null,
+          MKB_CODE: treeForm.MKB_CODE,
+          MKB_NAME: treeForm.MKB_NAME,
+          REC_CODE: treeForm.REC_CODE || undefined,
+        });
+        if (!res.ok) throw new Error(res.error ?? "Не удалось создать узел");
+        // добавляем новый код в СМП, чтобы он был виден в списке
+        if (res.ID) await addToSmp(res.ID);
+        notify("Узел создан и добавлен в СМП", "success");
+      }
+      setTreeFormOpen(false);
+      const parentId =
+        treeEditingNode?.ID_PARENT != null
+          ? Number(treeEditingNode.ID_PARENT)
+          : (treeParentForNew?.ID ?? null);
+
+      // после любых правок обновляем и корни (могли появиться/исчезнуть дети),
+      // и конкретную ветку
+      await reloadRoots();
+      if (parentId != null) await reloadChildren(parentId);
+    } catch (e) {
+      notify(e instanceof Error ? e.message : String(e), "error");
+    } finally {
+      setTreeSaving(false);
+    }
+  }
+
+  async function handleTreeHide(item: Icd10Item) {
+    const ok = await hideSmpNode(item.ID);
+    if (ok) {
+      notify("Скрыто из СМП", "success");
+      await reloadRoots();
+      await reloadChildren(
+        item.ID_PARENT != null ? Number(item.ID_PARENT) : null,
+      );
+    } else notify("Не удалось скрыть", "error");
+  }
+  async function handleTreeShow(item: Icd10Item) {
+    const ok = await showSmpNode(item.ID);
+    if (ok) {
+      notify("Показано в СМП", "success");
+      await reloadRoots();
+      await reloadChildren(
+        item.ID_PARENT != null ? Number(item.ID_PARENT) : null,
+      );
+    } else notify("Не удалось показать", "error");
+  }
+  async function handleTreeDelete(item: Icd10Item) {
+    if (
+      !confirm(
+        `Удалить «${item.MKB_CODE} ${item.MKB_NAME}» из СМП и всех потомков?`,
+      )
+    )
+      return;
+    const res = await deleteIcd10Subtree(item.ID);
+    if (!res.ok) {
+      // если нельзя удалить из ICD10 (используется), хотя бы убираем из СМП
+      const r2 = await removeFromSmp(item.ID);
+      if (!r2.ok) {
+        notify(`Ошибка удаления: ${res.error}`, "error");
+        return;
+      }
+      notify("Удалено из СМП (код остался в справочнике)", "info");
+    } else {
+      notify(`Удалено узлов: ${res.deleted}`, "success");
+    }
+    await reloadRoots();
+    await reloadChildren(
+      item.ID_PARENT != null ? Number(item.ID_PARENT) : null,
+    );
+  }
+
+  // --- Клик «Режим редактирования» карты ---
   async function handleStartEditing() {
     if (!selected) return;
 
@@ -197,10 +391,13 @@ export default function CallCardScreen({ onBack }: { onBack: () => void }) {
 
   async function toggleNode(item: Icd10Item) {
     const id = item.ID;
+
+    // если детей в SMP_ICD10 нет — сразу открываем карту
     if (parentIdsLoaded && !parentIds.has(id)) {
       handlePick(item);
       return;
     }
+
     if (expanded.has(id)) {
       setExpanded((prev) => {
         const n = new Set(prev);
@@ -209,6 +406,7 @@ export default function CallCardScreen({ onBack }: { onBack: () => void }) {
       });
       return;
     }
+
     if (!nodes[id]) {
       setLoadingNodes((s) => new Set(s).add(id));
       const children = await fetchSmpChildren(id);
@@ -219,12 +417,16 @@ export default function CallCardScreen({ onBack }: { onBack: () => void }) {
       });
       setNodes((n) => ({ ...n, [id]: children }));
       if (children.length === 0) {
+        if (!treeEditing) {
+          handlePick(item);
+          return;
+        }
+      }
+    } else if (nodes[id].length === 0) {
+      if (!treeEditing) {
         handlePick(item);
         return;
       }
-    } else if (nodes[id].length === 0) {
-      handlePick(item);
-      return;
     }
     setExpanded((prev) => new Set(prev).add(id));
   }
@@ -330,7 +532,6 @@ export default function CallCardScreen({ onBack }: { onBack: () => void }) {
     if (!selected) return;
     setSaving(true);
     try {
-      // 1) Диагноз в SMP_ICD10 + шаблон
       let tpl = template;
       if (!smp || !tpl) {
         const ensured = await ensureSmpCard(selected.ID);
@@ -361,17 +562,12 @@ export default function CallCardScreen({ onBack }: { onBack: () => void }) {
         }
       }
 
-      // 2) ТАКТИКИ ДИАГНОЗА
-      // 2.1 Удаление
+      // ТАКТИКИ ДИАГНОЗА
       for (const linkId of draftTactics.deletedTactics) {
         const res = await unlinkDiagnosisTactic(linkId);
-        if (!res.ok) {
-          throw new Error(
-            `Не удалось удалить тактику ${linkId}: ${res.error ?? "unknown"}`,
-          );
-        }
+        if (!res.ok)
+          throw new Error(`Не удалось удалить тактику ${linkId}: ${res.error}`);
       }
-      // 2.2 Обновление существующих
       for (const t of diagnosisTactics) {
         if (draftTactics.deletedTactics.includes(t.linkId)) continue;
         const d = draftTactics.drafts[t.linkId];
@@ -381,7 +577,6 @@ export default function CallCardScreen({ onBack }: { onBack: () => void }) {
           if (!ok) throw new Error(`Не удалось сохранить тактику ${t.linkId}`);
         }
       }
-      // 2.3 Новые
       for (const n of draftTactics.newTactics) {
         if (!n.text.trim()) continue;
         const res = await createDiagnosisTactic(
@@ -389,60 +584,44 @@ export default function CallCardScreen({ onBack }: { onBack: () => void }) {
           n.text.trim(),
           n.priority || null,
         );
-        if (!res.ok) {
-          throw new Error(
-            `Не удалось создать тактику: ${res.error ?? "unknown"}`,
-          );
-        }
+        if (!res.ok)
+          throw new Error(`Не удалось создать тактику: ${res.error}`);
       }
 
-      // 3) УСЛОВИЯ ПРЕПАРАТОВ
-      // 3.1 Удаление условий
+      // УСЛОВИЯ ПРЕПАРАТОВ
       for (const del of draftMeds.deletedConditions) {
         const med = medications.find((x) => x.id === del.medId);
         if (!med) continue;
         const cond = med.conditions.find((x) => x.linkId === del.linkId);
         const res = await unlinkTactic(del.linkId, cond?.id ?? null);
-        if (!res.ok) {
+        if (!res.ok)
           throw new Error(
-            `Не удалось удалить условие ${del.linkId}: ${res.error ?? "unknown"}`,
+            `Не удалось удалить условие ${del.linkId}: ${res.error}`,
           );
-        }
       }
-
-      // 3.2 Удаление препаратов
       for (const medId of draftMeds.deletedMeds) {
         const med = medications.find((x) => x.id === medId);
         if (!med) continue;
         const sourceId = med.icd10Id ?? selected.ID;
         const res = await unlinkMedicationFromIcd10(sourceId, medId);
-        if (!res.ok) {
-          throw new Error(
-            `Не удалось удалить препарат ${medId}: ${res.error ?? "unknown"}`,
-          );
-        }
+        if (!res.ok)
+          throw new Error(`Не удалось удалить препарат ${medId}: ${res.error}`);
       }
-
-      // 3.3 Обновление существующих условий
       for (const m of medications) {
         if (draftMeds.deletedMeds.includes(m.id)) continue;
         const medDraft = draftMeds.drafts[m.id];
         if (!medDraft) continue;
-
         for (const c of m.conditions) {
           if (
             draftMeds.deletedConditions.some(
               (x) => x.medId === m.id && x.linkId === c.linkId,
             )
-          ) {
+          )
             continue;
-          }
           const d = medDraft.conditions[c.linkId];
           if (!d) continue;
-
           const doseA = d.doseA.trim() === "" ? null : Number(d.doseA);
           const doseC = d.doseC.trim() === "" ? null : Number(d.doseC);
-
           const patch: Record<string, any> = {};
           if (d.routes !== (c.routes ?? "")) patch.ROUTES = d.routes || null;
           if (d.condition !== (c.condition ?? ""))
@@ -451,23 +630,18 @@ export default function CallCardScreen({ onBack }: { onBack: () => void }) {
           if (doseC !== c.doseC) patch.DOSE_C = doseC;
           if (d.priority !== (c.priority ?? ""))
             patch.PRIORITY = d.priority || null;
-
           if (Object.keys(patch).length > 0) {
             const ok = await updateTactik(c.id, patch as any);
             if (!ok) throw new Error(`Не удалось сохранить условие ${c.id}`);
           }
         }
       }
-
-      // 3.4 Новые условия к существующим препаратам
       for (const [medIdStr, list] of Object.entries(draftMeds.newConditions)) {
         const medId = Number(medIdStr);
         if (draftMeds.deletedMeds.includes(medId)) continue;
-
         for (const nc of list) {
           const doseA = nc.doseA.trim() === "" ? null : Number(nc.doseA);
           const doseC = nc.doseC.trim() === "" ? null : Number(nc.doseC);
-
           const res = await linkExistingMedicationWithTactic(
             selected.ID,
             medId,
@@ -479,20 +653,16 @@ export default function CallCardScreen({ onBack }: { onBack: () => void }) {
               PRIORITY: nc.priority || null,
             },
           );
-          if (!res.ok) {
+          if (!res.ok)
             throw new Error(
-              `Не удалось добавить условие к препарату ${medId}: ${res.error ?? "unknown"}`,
+              `Не удалось добавить условие к препарату ${medId}: ${res.error}`,
             );
-          }
         }
       }
-
-      // 3.5 Новые препараты (с одним условием)
       for (const n of draftMeds.newMeds) {
         const c = n.condition;
         const doseA = c.doseA.trim() === "" ? null : Number(c.doseA);
         const doseC = c.doseC.trim() === "" ? null : Number(c.doseC);
-
         if (n.existingId) {
           const res = await linkExistingMedicationWithTactic(
             selected.ID,
@@ -505,11 +675,10 @@ export default function CallCardScreen({ onBack }: { onBack: () => void }) {
               PRIORITY: c.priority || null,
             },
           );
-          if (!res.ok) {
+          if (!res.ok)
             throw new Error(
-              `Не удалось добавить условие к препарату ${n.existingId}: ${res.error ?? "unknown"}`,
+              `Не удалось добавить условие к препарату ${n.existingId}: ${res.error}`,
             );
-          }
         } else {
           if (!n.name.trim()) continue;
           const created = await createMedicationForIcd10(selected.ID, {
@@ -523,19 +692,16 @@ export default function CallCardScreen({ onBack }: { onBack: () => void }) {
             DOSE_C: doseC,
             PRIORITY: c.priority || null,
           });
-          if (!created) {
+          if (!created)
             throw new Error(`Не удалось создать препарат "${n.name}"`);
-          }
         }
       }
 
-      // 4) Перечитать карту
       const [smpRec, card] = await Promise.all([
         fetchSmpByIcd10Id(selected.ID),
         fetchDiagnosisCard(selected.ID),
       ]);
       setSmp(smpRec);
-
       const reloadedTpl = smpRec?.DISEASE_TEMPLATES_ID
         ? await fetchTemplateById(Number(smpRec.DISEASE_TEMPLATES_ID))
         : null;
@@ -609,25 +775,46 @@ export default function CallCardScreen({ onBack }: { onBack: () => void }) {
         onQueryChange={handleQueryChange}
         onClear={handleClearQuery}
         onBack={onBack}
+        treeEditing={treeEditing}
+        onToggleTreeEditing={() => setTreeEditing((v) => !v)}
       />
 
       <div className="call-card__body">
         {!selected && (
-          <CallCardMkbTree
-            searchMode={searchMode}
-            searching={searching}
-            searchResults={searchResults}
-            rootNodes={nodes.root ?? []}
-            rootLoading={loadingNodes.has("root") && !nodes.root}
-            parentIdsLoaded={parentIdsLoaded}
-            parentIds={parentIds}
-            expanded={expanded}
-            nodes={nodes}
-            loadingNodes={loadingNodes}
-            onToggle={toggleNode}
-            onPickFromSearch={handlePick}
-            onOpenGroup={handlePick}
-          />
+          <div>
+            {treeEditing && (
+              <div className="px-5 pb-2 flex gap-2">
+                <button
+                  type="button"
+                  className="call-card__btn-edit"
+                  onClick={() => openTreeCreate(null)}
+                >
+                  + Корневой класс
+                </button>
+              </div>
+            )}
+            <CallCardMkbTree
+              searchMode={searchMode}
+              searching={searching}
+              searchResults={searchResults}
+              rootNodes={nodes.root ?? []}
+              rootLoading={loadingNodes.has("root") && !nodes.root}
+              parentIdsLoaded={parentIdsLoaded}
+              parentIds={parentIds}
+              expanded={expanded}
+              nodes={nodes}
+              loadingNodes={loadingNodes}
+              onToggle={toggleNode}
+              onPickFromSearch={handlePick}
+              onOpenGroup={handlePick}
+              treeEditing={treeEditing}
+              onTreeCreate={openTreeCreate}
+              onTreeEdit={openTreeEdit}
+              onTreeHide={handleTreeHide}
+              onTreeShow={handleTreeShow}
+              onTreeDelete={handleTreeDelete}
+            />
+          </div>
         )}
 
         {selected && (
@@ -684,6 +871,75 @@ export default function CallCardScreen({ onBack }: { onBack: () => void }) {
           </article>
         )}
       </div>
+
+      {treeFormOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl">
+            <h3 className="text-[16px] font-extrabold">
+              {treeEditingNode ? "Редактирование узла СМП" : "Новый узел СМП"}
+            </h3>
+            {treeParentForNew && (
+              <p className="mt-1 text-[12px] text-slate-500">
+                Родитель: {treeParentForNew.MKB_CODE}{" "}
+                {treeParentForNew.MKB_NAME}
+              </p>
+            )}
+            <div className="mt-4 space-y-3">
+              <label className="block text-[12px] text-slate-500">
+                Код МКБ *
+                <input
+                  type="text"
+                  value={treeForm.MKB_CODE}
+                  onChange={(e) =>
+                    setTreeForm((s) => ({ ...s, MKB_CODE: e.target.value }))
+                  }
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-[14px]"
+                />
+              </label>
+              <label className="block text-[12px] text-slate-500">
+                Название *
+                <input
+                  type="text"
+                  value={treeForm.MKB_NAME}
+                  onChange={(e) =>
+                    setTreeForm((s) => ({ ...s, MKB_NAME: e.target.value }))
+                  }
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-[14px]"
+                />
+              </label>
+              <label className="block text-[12px] text-slate-500">
+                REC_CODE (опционально)
+                <input
+                  type="text"
+                  value={treeForm.REC_CODE}
+                  onChange={(e) =>
+                    setTreeForm((s) => ({ ...s, REC_CODE: e.target.value }))
+                  }
+                  className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-[14px]"
+                />
+              </label>
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setTreeFormOpen(false)}
+                disabled={treeSaving}
+                className="rounded-lg bg-slate-100 px-4 py-2 text-[13px] font-bold text-slate-600"
+              >
+                Отмена
+              </button>
+              <button
+                type="button"
+                onClick={handleTreeSave}
+                disabled={treeSaving}
+                className="rounded-lg bg-[#173653] px-4 py-2 text-[13px] font-bold text-white"
+              >
+                {treeSaving ? "Сохранение…" : "Сохранить"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

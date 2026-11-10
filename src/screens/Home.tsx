@@ -20,17 +20,12 @@ export default function MenuScreen() {
             <p className="mb-1 text-xs font-semibold tracking-[0.14em] text-white/55 uppercase">
               Выберите раздел
             </p>
+
             <HomeSelectBtn
               title="СМП"
               discription="Примеры карт скорой медицинской помощи"
               onOpen={() => navigate("/call")}
             />
-
-            {/* <HomeSelectBtn
-              title="Консультант"
-              discription="Подбор карты по симптомам"
-              onOpen={() => navigate("/consultant")}
-            /> */}
 
             <HomeSelectBtn
               title="Справочник кодов МКБ-10"

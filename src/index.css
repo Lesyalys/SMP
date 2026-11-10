@@ -702,23 +702,35 @@ button {
 
 /* Вложенные уровни: отдельный фон и усиленная левая граница */
 .call-card__node-children {
-  background: #f7fafc;
+  background: rgba(
+    56,
+    189,
+    248,
+    0.08
+  ); /* ЗАМЕНА: 2-й уровень — светло-голубой, полупрозрачный */
   border-left: 2px solid #dbe3ec;
   margin-left: 1rem;
   border-radius: 0 0.5rem 0.5rem 0;
 }
-
 /* Ещё глубже — ещё светлее фон, чтобы подчеркнуть уровень */
 .call-card__node-children .call-card__node-children {
-  background: #f2f6fa;
+  background: rgba(
+    52,
+    211,
+    153,
+    0.1
+  ); /* ЗАМЕНА: 3-й уровень — зелёный, полупрозрачный */
   border-left-color: #cbd5e1;
 }
-
 .call-card__node-children .call-card__node-children .call-card__node-children {
-  background: #eef3f8;
+  background: rgba(
+    251,
+    191,
+    36,
+    0.1
+  ); /* ЗАМЕНА: 4-й уровень — янтарный, полупрозрачный */
   border-left-color: #b8c4d4;
 }
-
 /* Код узла */
 .call-card__node-code {
   display: flex;
@@ -1057,74 +1069,4 @@ button {
 
 .call-card__node-open:hover {
   background: #f8fafc;
-}
-
-/* ============================================================
-   Toaster — всплывающие уведомления
-   ============================================================ */
-.toaster__item {
-  pointer-events: auto;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  max-width: 26rem;
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid #e2e8f0;
-  background: #fff;
-  box-shadow: 0 10px 30px rgba(15, 30, 50, 0.14);
-  font-size: 13px;
-  line-height: 1.4;
-  color: #13263c;
-}
-
-.toaster__item--error {
-  border-color: #fecaca;
-  background: #fef2f2;
-  color: #b91c1c;
-}
-
-.toaster__item--success {
-  border-color: #a7f3d0;
-  background: #ecfdf5;
-  color: #047857;
-}
-
-.toaster__text {
-  flex: 1;
-  min-width: 0;
-  word-break: break-word;
-}
-
-.toaster__close {
-  flex-shrink: 0;
-  border: 0;
-  background: transparent;
-  padding: 0 2px;
-  font-size: 14px;
-  line-height: 1;
-  color: inherit;
-  opacity: 0.6;
-}
-
-.toaster__close:hover {
-  opacity: 1;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .toaster__item {
-    animation: toast-in 220ms ease-out both;
-  }
-
-  @keyframes toast-in {
-    from {
-      opacity: 0;
-      transform: translateY(10px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
 }

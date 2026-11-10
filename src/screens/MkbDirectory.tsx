@@ -175,6 +175,16 @@ export default function MkbDirectoryScreen() {
               placeholder="Поиск по коду или названию…"
             />
           </label>
+
+          <div className="mt-2 flex gap-2">
+            <button
+              type="button"
+              className="call-card__btn-edit"
+              onClick={() => navigate("/mkb/editor")}
+            >
+              Редактировать дерево
+            </button>
+          </div>
         </div>
       </header>
 
