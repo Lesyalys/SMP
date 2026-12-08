@@ -20,7 +20,6 @@ type Props = {
   loadingNodes: Set<number | "root">;
   onToggle: (item: Icd10Item) => void;
   onPickFromSearch: (item: Icd10Item) => void;
-  onOpenGroup: (item: Icd10Item) => void;
 };
 
 const depthClass = (depth: number) =>
@@ -36,7 +35,6 @@ const depthClass = (depth: number) =>
             ? "call-card__node--depth-4"
             : "call-card__node--depth-5";
 
-/** Кнопки редактирования для узла дерева (видны при treeEditing). */
 function NodeActions({
   item,
   onCreate,
@@ -62,7 +60,7 @@ function NodeActions({
             e.stopPropagation();
             onCreate(item);
           }}
-          className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-emerald-700 transition hover:bg-emerald-50"
+          className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-emerald-700 hover:bg-emerald-50"
         >
           ＋
         </button>
@@ -75,7 +73,7 @@ function NodeActions({
             e.stopPropagation();
             onEdit(item);
           }}
-          className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-[#356181] transition hover:bg-slate-50"
+          className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-[#356181] hover:bg-slate-50"
         >
           ✏️
         </button>
@@ -88,7 +86,7 @@ function NodeActions({
             e.stopPropagation();
             onHide(item);
           }}
-          className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-amber-700 transition hover:bg-amber-50"
+          className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-amber-700 hover:bg-amber-50"
         >
           👁
         </button>
@@ -101,7 +99,7 @@ function NodeActions({
             e.stopPropagation();
             onShow(item);
           }}
-          className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-sky-700 transition hover:bg-sky-50"
+          className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-sky-700 hover:bg-sky-50"
         >
           👁‍🗨
         </button>
@@ -114,7 +112,7 @@ function NodeActions({
             e.stopPropagation();
             onDelete(item);
           }}
-          className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-rose-700 transition hover:bg-rose-50"
+          className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-50"
         >
           🗑
         </button>
@@ -143,7 +141,6 @@ export default function CallCardMkbTree(props: Props) {
     loadingNodes,
     onToggle,
     onPickFromSearch,
-    onOpenGroup,
   } = props;
 
   function renderNode(item: Icd10Item, depth: number) {
@@ -179,22 +176,6 @@ export default function CallCardMkbTree(props: Props) {
               ))}
           </button>
 
-          {/* Кнопка «Открыть карту» для групп */}
-          {!isLeaf && (
-            <button
-              type="button"
-              title="Открыть карту группы"
-              onClick={(e) => {
-                e.stopPropagation();
-                onOpenGroup(item);
-              }}
-              className="mr-1 shrink-0 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-bold text-[#356181] transition hover:bg-slate-50"
-            >
-              Открыть
-            </button>
-          )}
-
-          {/* Кнопки редактора — для любого узла на любой глубине */}
           {treeEditing && (
             <NodeActions
               item={item}
@@ -232,7 +213,7 @@ export default function CallCardMkbTree(props: Props) {
           ? "Результаты поиска по коду и наименованию"
           : treeEditing
             ? "Режим редактора: у каждого узла доступны ＋ / ✏️ / 👁 / 👁‍🗨 / 🗑"
-            : "Нажмите на класс, чтобы раскрыть, или «Открыть» — чтобы посмотреть карту группы"}
+            : "Нажмите на класс: если есть дети — раскроется список, если детей нет — откроется карта"}
       </p>
 
       {treeEditing && onTreeCreate && (
@@ -240,7 +221,7 @@ export default function CallCardMkbTree(props: Props) {
           <button
             type="button"
             onClick={() => onTreeCreate(null)}
-            className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-1 text-[12px] font-bold text-emerald-700 transition hover:bg-emerald-100"
+            className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-1 text-[12px] font-bold text-emerald-700 hover:bg-emerald-100"
           >
             ＋ Корневой класс
           </button>
