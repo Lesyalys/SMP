@@ -43,6 +43,19 @@ export type AtxNode = {
   АТХ: AtxItem | null;
 };
 
+/** Полная строка ATX_AMBULANCE для справочника препаратов СМП. */
+export type AtxAmbulanceFull = {
+  ID: number;
+  NAME: string | null;
+  UNIT: string | null;
+  CONTENT: string | null;
+  RECIPE: string | null;
+  ATX_ID: number | null;
+  PARENT_RECID: number | null;
+  LEVEL: number | null;
+  АТХ: AtxItem | null;
+};
+
 /** Краткое представление препарата ATX_AMBULANCE для редактора. */
 export type AtxAmbulanceShort = {
   ID: number;

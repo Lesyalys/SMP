@@ -32,6 +32,12 @@ export default function MenuScreen() {
               discription="Перечень кодов в базе СМП"
               onOpen={() => navigate("/mkb")}
             />
+
+            <HomeSelectBtn
+              title="Препараты СМП"
+              discription="Справочник ATX_AMBULANCE: группы и препараты"
+              onOpen={() => navigate("/medications")}
+            />
           </div>
         </div>
         <p className="relative mt-8 text-center text-[11px] tracking-[0.08em] text-white/35">

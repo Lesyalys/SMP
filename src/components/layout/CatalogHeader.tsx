@@ -9,6 +9,8 @@ type Props = {
   onQueryChange: (value: string) => void;
   onClear: () => void;
   searchPlaceholder?: string;
+  /** Иконка раздела в правом верхнем углу. */
+  icon?: string;
   children?: React.ReactNode;
 };
 
@@ -23,6 +25,7 @@ export default function CatalogHeader({
   onQueryChange,
   onClear,
   searchPlaceholder = "Поиск по коду или названию…",
+  icon = "📚",
   children,
 }: Props) {
   return (
@@ -41,7 +44,7 @@ export default function CatalogHeader({
             <p className="call-card__brand-top">{brandTop}</p>
             <p className="call-card__brand-bottom">{brandBottom}</p>
           </div>
-          <span className="call-card__doc-icon">📚</span>
+          <span className="call-card__doc-icon">{icon}</span>
         </div>
 
         <h1 className="call-card__title">{title}</h1>

@@ -12,6 +12,7 @@ import CallCardScreen from "./screens/CallCardScreen";
 import ConsultantScreen from "./screens/ConsultantScreen";
 import MkbDirectoryScreen from "./screens/MkbDirectory.tsx";
 import MkbEditorScreen from "./screens/MkbEditorScreen.tsx";
+import AtxDirectoryScreen from "./screens/AtxDirectoryScreen.tsx";
 import type { Icd10Item } from "./types/db.ts";
 
 function CallCardRoute() {
@@ -40,6 +41,11 @@ function MkbEditorRoute() {
   );
 }
 
+function AtxDirectoryRoute() {
+  const navigate = useNavigate();
+  return <AtxDirectoryScreen onBack={() => navigate("/")} />;
+}
+
 export default function App() {
   return (
     <HashRouter>
@@ -49,6 +55,7 @@ export default function App() {
           <Route path="/call" element={<CallCardRoute />} />
           <Route path="/mkb" element={<MkbDirectoryScreen />} />
           <Route path="/mkb/editor" element={<MkbEditorRoute />} />
+          <Route path="/medications" element={<AtxDirectoryRoute />} />
           <Route
             path="/consultant"
             element={
