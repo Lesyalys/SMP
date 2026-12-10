@@ -1,8 +1,9 @@
 // src/screens/call-card/CallCardRecipesSection.tsx
-import NarcoticForm from "../../components/NarcoticForm.tsx";
-import type { MedicationView } from "../../utils/normalize.ts";
-
-const EMPTY = "—";
+import CardSection from "../../components/ui/CardSection.tsx";
+import NarcoticForm from "../../components/recipes/NarcoticForm.tsx";
+import { EmptyText } from "../../components/ui/Text.tsx";
+import { medicationsWithRecipe } from "../../lib/recipe.ts";
+import type { MedicationView } from "../../types/view.ts";
 
 type Props = {
   medications: MedicationView[];
@@ -10,41 +11,34 @@ type Props = {
   mkbName: string | null;
 };
 
+/** Секция «Рецепты»: бланки учёта НС/ПВ по препаратам с рецептом. */
 export default function CallCardRecipesSection({
   medications,
   mkbCode,
   mkbName,
 }: Props) {
-  const rows = medications.filter((m) => m.recipe && m.recipe.trim());
+  const rows = medicationsWithRecipe(medications);
 
   return (
-    <section className="call-card__section--block">
-      <div className="call-card__section-head">
-        <span className="call-card__section-icon call-card__section-icon--emerald">
-          💊
-        </span>
-        <div>
-          <h3 className="call-card__section-title">Рецепты</h3>
-          <p className="call-card__section-sub">
-            Бланки учёта НС/ПВ по данному вызову
-          </p>
-        </div>
-      </div>
-
+    <CardSection
+      icon="💊"
+      subtitle="Бланки учёта НС/ПВ по данному вызову"
+      title="Рецепты"
+    >
       {rows.length === 0 ? (
-        <p className="call-card__empty-text-plain">{EMPTY}</p>
+        <EmptyText text="Рецепты не выписаны" />
       ) : (
         <div className="call-card__recipe-list">
           {rows.map((med) => (
             <NarcoticForm
               key={med.id}
-              recipe={med.recipe}
               mkbCode={mkbCode}
               mkbName={mkbName}
+              recipe={med.recipe}
             />
           ))}
         </div>
       )}
-    </section>
+    </CardSection>
   );
 }

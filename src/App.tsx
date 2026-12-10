@@ -12,7 +12,7 @@ import CallCardScreen from "./screens/CallCardScreen";
 import ConsultantScreen from "./screens/ConsultantScreen";
 import MkbDirectoryScreen from "./screens/MkbDirectory.tsx";
 import MkbEditorScreen from "./screens/MkbEditorScreen.tsx";
-import type { Icd10Item } from "./screens/call-card/types.ts";
+import type { Icd10Item } from "./types/db.ts";
 
 function CallCardRoute() {
   const location = useLocation();

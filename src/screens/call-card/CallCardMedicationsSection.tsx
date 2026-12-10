@@ -1,134 +1,92 @@
 // src/screens/call-card/CallCardMedicationsSection.tsx
-import MedicationsList from "../../components/MedicationsList.tsx";
-import EditableMedicationsList from "../../components/EditableMedicationsList.tsx";
-import AddMedicationPicker from "../../components/AddMedicationPicker.tsx";
-import type { DraftsState } from "../../components/EditableMedicationsList.tsx";
-import type { AtxNode } from "../../DB/queries.ts";
-import type { MedicationView } from "../../utils/normalize.ts";
+import CardSection from "../../components/ui/CardSection.tsx";
+import SectionActions from "../../components/ui/SectionActions.tsx";
+import MedicationsList from "../../components/medications/MedicationsList.tsx";
+import MedicationsEditor from "../../components/medications/MedicationsEditor.tsx";
+import AddMedicationPicker from "../../components/medications/AddMedicationPicker.tsx";
+import { linkedMedicationIds } from "../../lib/medDraft.ts";
+import type { MedDraftActions } from "../../hooks/useMedDrafts.ts";
+import type { DraftsState } from "../../types/drafts.ts";
+import type { AtxNode, MedicationEditTarget } from "../../types/db.ts";
+import type { MedicationView } from "../../types/view.ts";
+
+type PickerState = {
+  open: boolean;
+  onOpen: () => void;
+  onClose: () => void;
+  onPick: (med: AtxNode) => void;
+  onCreateNew: () => void;
+};
 
 type Props = {
-  draftMeds: DraftsState;
-  onDraftMedsChange: (s: DraftsState) => void;
   medications: MedicationView[];
   isEditing: boolean;
   saving: boolean;
-  pickerOpen: boolean;
-  pickedMed: AtxNode | null;
-  createBlank: boolean;
-  onRequestPicker: () => void;
-  onPickExisting: (m: AtxNode) => void;
-  onCreateNew: () => void;
-  onClosePicker: () => void;
-  onConsumeExternal: () => void;
-  onEditStart: () => void;
+  drafts: DraftsState;
+  actions: MedDraftActions;
+  picker: PickerState;
+  onStartEditing: () => void;
   onSave: () => void;
   onCancel: () => void;
-  onEditMedication: (med: {
-    id: number;
-    name: string | null;
-    unit: string | null;
-    content: string | null;
-    recipe: string | null;
-  }) => void;
+  onEditMedication: (target: MedicationEditTarget) => void;
 };
 
-export default function CallCardMedicationsSection(props: Props) {
-  const {
-    medications,
-    isEditing,
-    saving,
-    pickerOpen,
-    pickedMed,
-    createBlank,
-    draftMeds,
-    onDraftMedsChange,
-    onRequestPicker,
-    onPickExisting,
-    onCreateNew,
-    onClosePicker,
-    onConsumeExternal,
-    onEditStart,
-    onSave,
-    onCancel,
-    onEditMedication,
-  } = props;
+/** Секция «Лекарства»: просмотр или редактор с подбором препаратов. */
+export default function CallCardMedicationsSection({
+  medications,
+  isEditing,
+  saving,
+  drafts,
+  actions,
+  picker,
+  onStartEditing,
+  onSave,
+  onCancel,
+  onEditMedication,
+}: Props) {
+  const actionsBar = isEditing ? (
+    <SectionActions
+      isEditing
+      onCancel={onCancel}
+      onSave={onSave}
+      saving={saving}
+    />
+  ) : (
+    <SectionActions isEditing={false} onStartEditing={onStartEditing} />
+  );
 
   return (
-    <section className="call-card__section--block">
-      <div className="call-card__section-head">
-        <span className="call-card__section-icon call-card__section-icon--blue">
-          ⚕️
-        </span>
-        <div className="flex-1">
-          <h3 className="call-card__section-title">Лекарства</h3>
-          <p className="call-card__section-sub">
-            {isEditing
-              ? "Добавляйте, редактируйте и удаляйте препараты и тактики"
-              : "Рекомендованные препараты"}
-          </p>
-        </div>
-
-        <div className="call-card__actions">
-          {!isEditing && (
-            <button
-              className="call-card__btn-edit"
-              onClick={onEditStart}
-              type="button"
-            >
-              Режим редактирования
-            </button>
-          )}
-          {isEditing && (
-            <>
-              <button
-                className="call-card__btn-save"
-                onClick={onSave}
-                disabled={saving}
-                type="button"
-              >
-                {saving ? "Сохранение…" : "Сохранить"}
-              </button>
-              <button
-                className="call-card__btn-cancel"
-                onClick={onCancel}
-                disabled={saving}
-                type="button"
-              >
-                Отмена
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-
+    <CardSection
+      actions={actionsBar}
+      icon="⚕️"
+      subtitle={
+        isEditing
+          ? "Добавляйте и правьте препараты и условия назначения"
+          : "Рекомендованные препараты"
+      }
+      title="Лекарства"
+    >
       {isEditing ? (
         <>
-          <EditableMedicationsList
-            items={medications}
+          <MedicationsEditor
+            actions={actions}
+            drafts={drafts}
             isEditing
-            onRequestPicker={onRequestPicker}
-            pickedMed={pickedMed}
-            createBlank={createBlank}
-            onConsumeExternal={onConsumeExternal}
+            items={medications}
             onEditMedication={onEditMedication}
-            onChange={onDraftMedsChange}
+            onRequestPicker={picker.onOpen}
           />
           <AddMedicationPicker
-            open={pickerOpen}
-            alreadyLinkedIds={[
-              ...medications.map((m) => m.id),
-              ...draftMeds.newMeds
-                .map((n) => n.existingId)
-                .filter((x): x is number => x != null),
-            ]}
-            onPick={onPickExisting}
-            onCreateNew={onCreateNew}
-            onClose={onClosePicker}
+            alreadyLinkedIds={linkedMedicationIds(medications, drafts)}
+            onClose={picker.onClose}
+            onCreateNew={picker.onCreateNew}
+            onPick={picker.onPick}
+            open={picker.open}
           />
         </>
       ) : (
         <MedicationsList items={medications} />
       )}
-    </section>
+    </CardSection>
   );
 }
