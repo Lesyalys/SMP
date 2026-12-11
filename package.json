@@ -12,7 +12,8 @@
     "deploy": "gh-pages -d dist",
     "typecheck": "tsc -p tsconfig.app.json --noEmit",
     "test": "vitest",
-    "test:run": "vitest run"
+    "test:run": "vitest run",
+    "backfill:embeddings": "node scripts/backfill-embeddings.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.117.0",

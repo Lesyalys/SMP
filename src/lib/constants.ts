@@ -10,6 +10,9 @@ export const MIN_SEARCH_LENGTH = 2;
 /** Минимальная длина запроса к AI-консультанту. */
 export const MIN_CONSULTANT_LENGTH = 3;
 
+/** Минимальная длина запроса к ассистенту (жалобы/анамнез/наименование). */
+export const MIN_ASSISTANT_LENGTH = 3;
+
 /** Задержка дебаунса поиска, мс. */
 export const SEARCH_DEBOUNCE_MS = 300;
 

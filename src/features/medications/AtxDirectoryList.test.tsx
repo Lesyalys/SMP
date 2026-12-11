@@ -17,6 +17,7 @@ function row(overrides: Partial<AtxAmbulanceFull>): AtxAmbulanceFull {
     PARENT_RECID: null,
     LEVEL: 2,
     АТХ: null,
+    RECOMMENDATIONS: null,
     ...overrides,
   };
 }
@@ -29,6 +30,7 @@ const leaf: AtxAmbulanceFull = row({
   CONTENT: "500 мг",
   RECIPE: "Sol. № 2",
   PARENT_RECID: 100,
+  RECOMMENDATIONS: "Sol. № 1",
 });
 
 const groups: AtxDirectoryGroup[] = [{ group, items: [leaf] }];

@@ -28,6 +28,7 @@ function row(overrides: Partial<AtxAmbulanceFull>): AtxAmbulanceFull {
     PARENT_RECID: null,
     LEVEL: 2,
     АТХ: null,
+    RECOMMENDATIONS: null,
     ...overrides,
   };
 }

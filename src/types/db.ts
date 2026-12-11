@@ -54,6 +54,7 @@ export type AtxAmbulanceFull = {
   PARENT_RECID: number | null;
   LEVEL: number | null;
   АТХ: AtxItem | null;
+  RECOMMENDATIONS: string | null;
 };
 
 /** Краткое представление препарата ATX_AMBULANCE для редактора. */

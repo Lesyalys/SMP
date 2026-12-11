@@ -22,21 +22,30 @@ export default function MenuScreen() {
             </p>
 
             <HomeSelectBtn
-              title="СМП"
+              title="Карты СМП"
               discription="Примеры карт скорой медицинской помощи"
               onOpen={() => navigate("/call")}
             />
 
             <HomeSelectBtn
               title="Справочник кодов МКБ-10"
-              discription="Перечень кодов в базе СМП"
+              discription="Перечень кодов МКБ-10"
               onOpen={() => navigate("/mkb")}
             />
 
             <HomeSelectBtn
               title="Препараты СМП"
-              discription="Справочник ATX_AMBULANCE: группы и препараты"
+              discription="Справочник группы и препараты СМП"
               onOpen={() => navigate("/medications")}
+            />
+          </div>
+
+          <div className="mt-8 w-full border-t border-white/15 pt-6">
+            <HomeSelectBtn
+              title="Ассистент"
+              discription="Подбор карты по жалобам и анамнезу"
+              onOpen={() => navigate("/assistant")}
+              variant="assistant"
             />
           </div>
         </div>

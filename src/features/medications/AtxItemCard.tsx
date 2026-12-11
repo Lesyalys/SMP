@@ -18,9 +18,6 @@ export default function AtxItemCard({ item }: { item: AtxAmbulanceFull }) {
               {item.АТХ.ATC_CODE}
             </span>
           )}
-          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10.5px] font-bold text-slate-500">
-            {item.LEVEL === 2 ? "препарат" : "группа"} · ID {item.ID}
-          </span>
         </div>
       </div>
 
@@ -30,7 +27,6 @@ export default function AtxItemCard({ item }: { item: AtxAmbulanceFull }) {
           {item.АТХ.ATC_NAME_ENG ? ` (${item.АТХ.ATC_NAME_ENG})` : ""}
         </p>
       )}
-
       {dosage && (
         <p className="mt-0.5 text-[11.5px] text-slate-500">{dosage}</p>
       )}
@@ -41,9 +37,11 @@ export default function AtxItemCard({ item }: { item: AtxAmbulanceFull }) {
         </p>
       )}
 
-      <p className="mt-1 text-[10.5px] text-slate-400">
-        ATX_ID: {item.ATX_ID ?? "—"} · PARENT_RECID: {item.PARENT_RECID ?? "—"}
-      </p>
+      {item.RECOMMENDATIONS && (
+        <p className="mt-1 whitespace-pre-wrap text-[12px]  text-slate-600">
+          Рекомендации: {item.RECOMMENDATIONS}
+        </p>
+      )}
     </li>
   );
 }
