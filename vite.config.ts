@@ -4,6 +4,6 @@ import tailwindcss from "@tailwindcss/vite";
 
 // https://vite.dev/config/
 export default defineConfig({
-  base: "/ICD10/",
+  base: "/SMP/",
   plugins: [react(), tailwindcss()],
 });
