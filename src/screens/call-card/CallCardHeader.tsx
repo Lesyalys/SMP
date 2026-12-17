@@ -4,8 +4,6 @@ type Props = {
   onQueryChange: (v: string) => void;
   onClear: () => void;
   onBack: () => void;
-  treeEditing?: boolean;
-  onToggleTreeEditing?: () => void;
 };
 
 export default function CallCardHeader({
@@ -13,8 +11,6 @@ export default function CallCardHeader({
   onQueryChange,
   onClear,
   onBack,
-  treeEditing = false,
-  onToggleTreeEditing,
 }: Props) {
   return (
     <header className="call-header call-card__header">
@@ -60,19 +56,6 @@ export default function CallCardHeader({
             </button>
           )}
         </label>
-
-        {onToggleTreeEditing && (
-          <div className="mt-2 flex gap-2">
-            <button
-              type="button"
-              className="call-card__btn-edit"
-              onClick={onToggleTreeEditing}
-              aria-pressed={treeEditing}
-            >
-              {treeEditing ? "Выйти из редактора" : "Редактировать дерево СМП"}
-            </button>
-          </div>
-        )}
       </div>
     </header>
   );

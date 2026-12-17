@@ -2,7 +2,7 @@
 /**
  * Текст шаблона, по которому считается эмбеддинг.
  * Порядок полей фиксирован: менять его можно только вместе с полным
- * пересчётом таблицы disease_template_embeddings.
+ * пересчётом таблицы template_embeddings.
  */
 import type { DiseaseTemplateFull } from "../types/db.ts";
 

@@ -19,8 +19,6 @@ type Options = {
   filterEmptyRoots?: boolean;
   /** Клик по листу вместо раскрытия (открыть карту). */
   onLeafSelect?: (item: Icd10Item) => void;
-  /** Разрешить раскрытие узлов без детей (режим редактора). */
-  expandLeaves?: boolean;
 };
 
 /** Состояние ленивого дерева МКБ-10: корни, дети, раскрытие, загрузка. */
@@ -29,7 +27,6 @@ export function useMkbTree({
   loadParentIds,
   filterEmptyRoots = false,
   onLeafSelect,
-  expandLeaves = false,
 }: Options) {
   const [nodes, setNodes] = useState<TreeNodes>({});
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
@@ -82,32 +79,22 @@ export function useMkbTree({
     };
   }, [loadRoots, applyRoots, setNodeLoading]);
 
-  /** Перезагрузка корней (после создания/скрытия/удаления узлов). */
+  /** Перезагрузка корней (используется при изменении данных карты). */
   async function reloadRoots() {
     setNodeLoading(ROOT_KEY, true);
     applyRoots(await loadRoots());
     setNodeLoading(ROOT_KEY, false);
   }
 
-  /** Перезагрузка детей конкретного узла. */
-  async function reloadChildren(parentId: number | null) {
-    if (parentId === null) {
-      await reloadRoots();
-      return;
-    }
-    const children = await loadChildren(parentId);
-    setNodes((prev) => withChildren(prev, parentId, children));
-  }
-
   async function toggleNode(item: Icd10Item) {
     const id = item.ID;
 
     if (isKnownLeaf(id, parentIdsLoaded, parentIds)) {
-      if (!expandLeaves) {
-        onLeafSelect?.(item);
-        return;
-      }
-    } else if (expanded.has(id)) {
+      onLeafSelect?.(item);
+      return;
+    }
+
+    if (expanded.has(id)) {
       setExpanded((prev) => removeFromSet(prev, id));
       return;
     }
@@ -120,7 +107,7 @@ export function useMkbTree({
       setNodes((prev) => withChildren(prev, id, children));
     }
 
-    if (children.length === 0 && !expandLeaves) {
+    if (children.length === 0) {
       onLeafSelect?.(item);
       return;
     }
@@ -142,6 +129,5 @@ export function useMkbTree({
     isLeaf: (id: number) => isKnownLeaf(id, parentIdsLoaded, parentIds),
     toggleNode,
     reloadRoots,
-    reloadChildren,
   };
 }

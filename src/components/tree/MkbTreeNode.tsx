@@ -1,7 +1,6 @@
 // src/components/tree/MkbTreeNode.tsx
 import { nodeDepthClass } from "../../lib/tree.ts";
-import MkbNodeActionsBar from "./MkbNodeActions.tsx";
-import type { MkbNodeActions, MkbTreeController } from "./types.ts";
+import type { MkbTreeController } from "./types.ts";
 import type { Icd10Item } from "../../types/db.ts";
 
 /** Маркер состояния узла: загрузка / стрелка раскрытия. */
@@ -32,11 +31,10 @@ type Props = {
   item: Icd10Item;
   depth: number;
   tree: MkbTreeController;
-  actions?: MkbNodeActions;
 };
 
 /** Узел дерева МКБ-10 с рекурсивным раскрытием детей. */
-export default function MkbTreeNode({ item, depth, tree, actions }: Props) {
+export default function MkbTreeNode({ item, depth, tree }: Props) {
   const expanded = tree.isExpanded(item.ID);
   const children = tree.childrenOf(item.ID);
 
@@ -56,7 +54,6 @@ export default function MkbTreeNode({ item, depth, tree, actions }: Props) {
             expanded={expanded}
           />
         </button>
-        {actions && <MkbNodeActionsBar item={item} actions={actions} />}
       </div>
 
       {expanded && children && children.length > 0 && (
@@ -67,7 +64,6 @@ export default function MkbTreeNode({ item, depth, tree, actions }: Props) {
               item={child}
               depth={depth + 1}
               tree={tree}
-              actions={actions}
             />
           ))}
         </div>

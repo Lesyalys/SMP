@@ -10,8 +10,7 @@
 | -------------- | ------------------------------------ | -------------------------------------------------------------------------------------- |
 | `/`            | `src/screens/Home.tsx`               | Главное меню: карты СМП, справочники, ассистент                                        |
 | `/call`        | `src/screens/CallCardScreen.tsx`     | Карта вызова: дерево кодов, шаблон, препараты, тактики, рецепты; режимы редактирования |
-| `/mkb`         | `src/screens/MkbDirectory.tsx`       | Полное справочное дерево МКБ-10                                                        |
-| `/mkb/editor`  | `src/screens/MkbEditorScreen.tsx`    | Редактор дерева МКБ-10: создание, правка, скрытие, удаление узлов                      |
+| `/mkb`         | `src/screens/MkbDirectory.tsx`       | Полное справочное дерево МКБ-10 (только просмотр)                                      |
 | `/medications` | `src/screens/AtxDirectoryScreen.tsx` | Справочник препаратов СМП: группы АТХ и препараты, поиск                               |
 | `/assistant`   | `src/screens/AssistantScreen.tsx`    | Чат-ассистент: подбор карты по жалобам, анамнезу или наименованию                      |
 | `/consultant`  | `src/screens/ConsultantScreen.tsx`   | Подбор карты по описанию (список результатов)                                          |
@@ -37,7 +36,7 @@ client_smp/
 ├── eslint.config.js         # flat config: js + typescript-eslint + react-hooks + react-refresh
 ├── vitest.config.ts         # окружение тестов (jsdom + setup)
 ├── scripts/
-│   └── backfill-embeddings.mjs  # заполнение disease_template_embeddings (GigaChat)
+│   └── backfill-embeddings.mjs  # заполнение template_embeddings (bge-m3 / GigaChat)
 ├── public/assets/           # статика (фон medic.jpeg, favicon)
 ├── TODO.md                  # журнал задач продукта
 └── src/
@@ -57,18 +56,17 @@ client_smp/
     │   ├── normalize.ts     # строки БД → MedicationView
     │   ├── templateDraft.ts / tacticsDraft.ts / medDraft.ts
     │   ├── tree.ts          # кэш детей, фильтр корней, isKnownLeaf
-    │   ├── mkbForm.ts       # форма узла МКБ-10 → payload/патч + валидация
-    │   └── id.ts / number.ts / sets.ts / result.ts / recipe.ts / clipboard.ts
+    │   └── id.ts / number.ts / sets.ts / recipe.ts / clipboard.ts
     ├── DB/                  # весь доступ к данным (только SELECT/INSERT/UPDATE/DELETE)
     │   ├── supabase.ts      # создание клиента, проверка переменных окружения
-    │   ├── assistant.ts     # askAssistant — вызов Edge Function для ассистента
-    │   ├── consultant.ts    # lookupTemplates / findTemplates — supabase_consultant
+    │   ├── assistant.ts     # askAssistant — подбор карт для чата ассистента
+    │   ├── consultant.ts    # bge-m3 → search_disease_templates → SMP_ICD10/ICD10
     │   ├── templates.ts     # DISEASE_TEMPLATES + карточка SMP_ICD10
     │   ├── diagnosisCard.ts # сборка карты по цепочке предков (parentCache)
     │   ├── tactics.ts       # TACTIK / DIAGNOSIS_MEDICATION_TACTIC, чистка «сирот»
     │   ├── medications.ts   # ATX_AMBULANCE + привязка препаратов к диагнозу
     │   ├── saveMedications.ts / saveDiagnosisCard.ts # сценарии сохранения
-    │   ├── icd10Tree.ts / smpTree.ts  # деревья кодов
+    │   ├── icd10Tree.ts / smpTree.ts  # деревья кодов (только чтение)
     │   ├── routes.ts        # кэш путей введения через RPC get_routes
     │   └── session.ts       # hasActiveSession()
     ├── hooks/               # состояние и сценарии экранов
@@ -78,7 +76,6 @@ client_smp/
     │   ├── useCardSave.ts / useCallCardEditor.ts
     │   ├── useTemplateDraft.ts / useTacticsDrafts.ts / useMedDrafts.ts
     │   ├── useMkbTree.ts / useSmpTree.ts / useDebouncedSearch.ts
-    │   ├── useTreeEditor.ts + useSmpTreeEditor / useIcd10TreeEditor
     │   └── useEditorAuth.ts / useCopyToClipboard.ts / useAtxPicker.ts
     ├── components/          # переиспользуемые UI (каждый ≤ 100 строк)
     │   ├── ui/ layout/ fields/ tree/ medications/ tactics/ templates/ recipes/
@@ -87,7 +84,7 @@ client_smp/
     ├── screens/             # экраны (тонкие: хуки + компоненты)
     │   ├── Home.tsx, EditorLogin.tsx, AssistantScreen.tsx, ConsultantScreen.tsx
     │   ├── CallCardScreen.tsx + call-card/   # секции карты
-    │   ├── MkbDirectory.tsx, MkbEditorScreen.tsx, AtxDirectoryScreen.tsx
+    │   ├── MkbDirectory.tsx, AtxDirectoryScreen.tsx
     │   ├── assistant/            # AssistantChat, AssistantMessage, AssistantResults,
     │   │                         # AssistantComposer, AssistantExamples
     │   └── consultant/           # ConsultantResults, ConsultantResultCard, ConsultantExamples
@@ -105,13 +102,23 @@ client_smp/
 VITE_SUPABASE_URL=<URL проекта Supabase>
 VITE_SUPABASE_ANON_KEY=<anon key>
 
+# эмбеддинги запросов ассистента/консультанта (необязательно — есть значения по умолчанию)
+VITE_EMBEDDING_API_URL=https://lamhieu-lightweight-embeddings.hf.space/v1/embeddings
+VITE_EMBEDDING_MODEL=bge-m3
+
 # только для скрипта заполнения эмбеддингов (в бандл не попадает)
+EMBEDDING_PROVIDER=bge            # bge (по умолчанию) | gigachat
+EMBEDDING_MODEL=bge-m3            # для bge; у GigaChat — GIGACHAT_MODEL
+EMBEDDING_API_URL=https://lamhieu-lightweight-embeddings.hf.space/v1/embeddings
+EMBEDDING_BATCH=8
+
+# GigaChat (только при EMBEDDING_PROVIDER=gigachat)
 GIGACHAT_AUTHORIZATION_KEY=<ключ авторизации GigaChat>
 GIGACHAT_SCOPE=GIGACHAT_API_PERS
 GIGACHAT_MODEL=Embeddings-2
 GIGACHAT_API_URL=https://api.giga.chat
-EMBEDDING_BATCH=8
-EMBEDDING_MAX_CHARS=1800
+GIGACHAT_OAUTH_URL=https://ngw.devices.sberbank.ru:9443/api/v2
+# GIGACHAT_CA_CERT=<путь к корневому сертификату Минцифры>
 ```
 
 Без `VITE_SUPABASE_*` приложение падает на старте с осмысленной ошибкой из `src/DB/supabase.ts`.
@@ -145,28 +152,32 @@ pnpm deploy        # публикация dist/ в GitHub Pages (gh-pages)
 | `АТХ`                         | Справочник МНН (имя таблицы на кириллице)                 | `RECID`, `ATC_CODE`, `ATC_NAME`, `ATC_NAME_ENG`                                                              |
 | `TACTIK`                      | Условия/параметры назначения препарата                    | `ID`, `ROUTES`, `CONDITION`, `DOSE_A` (взрослый), `DOSE_C` (ребёнок), `PRIORITY`                             |
 | `DIAGNOSIS_MEDICATION_TACTIC` | Связка «диагноз ↔ препарат ↔ тактика»                     | `ID`, `ICD10_ID`, `AMBULANCE_ID`, `TACTIK_ID`, `TACTIK_TEXT`                                                 |
-| `disease_template_embeddings` | Векторы шаблонов для RAG-поиска                           | `template_id`, `embedding vector(1024)`, `source_text`, `updated_at`                                         |
+| `template_embeddings`         | Векторы шаблонов для RAG-поиска                           | `template_id`, `embedding vector(1024)`, `content`, `updated_at`                                             |
 
 Дополнительно на стороне Supabase:
 
 - RPC `get_routes` — список путей введения (`src/DB/routes.ts`);
-- RPC `upsert_disease_template_embedding(p_template_id, p_embedding, p_source_text)` — запись/обновление вектора;
-- RPC `search_disease_templates(query_embedding, match_threshold, match_count)` — векторный поиск с джойном `DISEASE_TEMPLATES`, `SMP_ICD10`, `ICD10` (возвращает `template_id`, `similarity`, тексты шаблона, `icd10_id`, `mkb_code`, `mkb_name`);
-- Edge Function `supabase_consultant` — считает эмбеддинг GigaChat и вызывает `search_disease_templates`, возвращает `{ results: [{ templateId, similarity, complaints, anamnesis, objectively, localStatus, mkbCode, mkbName, icd10Id }] }`;
+- RPC `search_disease_templates(query_embedding, match_threshold, match_count)` — векторный поиск по `template_embeddings` с джойном `DISEASE_TEMPLATES` (возвращает `template_id`, `similarity`, тексты шаблона);
 - Auth (email + пароль) через `supabase.auth.signInWithPassword` — требуется для записи в базу (`src/screens/EditorLogin.tsx`).
 
 Важные семантические правила:
 
 - Карта диагноза строится **по цепочке предков** кода: `fetchDiagnosisCard` собирает `ID → ID_PARENT` (до 15 уровней) и подтягивает записи со всех уровней, сортируя сначала по близости к листу, затем по `PRIORITY`.
 - В дереве СМП показываются только корни, у которых реально есть дети в `SMP_ICD10`; исключение — `ALLOWED_ROOT_LEAVES` (`Z51.9`) в `src/lib/constants.ts`.
-- Скрытие выполняется мягко: `ICD10.ACTUAL = 0` (`hideIcd10Node`) или `SMP_ICD10.is_active = false` (`hideSmpNode`); `deleteIcd10Subtree` удаляет узел с поддеревом.
+- Дерево кодов в приложении доступно только на чтение: `ICD10.ACTUAL` и `SMP_ICD10.is_active` фильтруют выборки, изменения справочника вносятся на стороне БД.
 - «Сироты» чистятся: после удаления связи `DIAGNOSIS_MEDICATION_TACTIC` проверяется счётчик оставшихся ссылок на `TACTIK`, осиротевшая строка удаляется; аналогично откатывается создание `ATX_AMBULANCE` / `DISEASE_TEMPLATES` при ошибке последующего шага.
 
 ## Ассистент и RAG-поиск
 
-Клиент не считает эмбеддинги и не обращается к векторной таблице напрямую: `src/DB/assistant.ts` вызывает `lookupTemplates()` из `src/DB/consultant.ts`, которая инвоцирует Edge Function `supabase_consultant`. Эмбеддинг запроса, поиск и джойн кода МКБ-10 выполняются на стороне Supabase.
+Поиск карт выполняет `lookupTemplates()` из `src/DB/consultant.ts` (его вызывают и `src/DB/assistant.ts`, и `useConsultantSearch`):
 
-Заполнение таблицы эмбеддингов — `scripts/backfill-embeddings.mjs` (GigaChat `POST /v2/oauth` → `POST /v1/embeddings` → RPC `upsert_disease_template_embedding`):
+1. клиент считает эмбеддинг текста запроса моделью **bge-m3** через открытый сервис `POST https://lamhieu-lightweight-embeddings.hf.space/v1/embeddings` (вектор 1024);
+2. вызывает RPC `search_disease_templates(query_embedding, match_threshold, match_count)` по таблице `template_embeddings`;
+3. подтягивает код и название МКБ-10 найденных шаблонов из `SMP_ICD10` → `ICD10` (`is_active = true`).
+
+Эмбеддинг запроса и эмбеддинги таблицы должны быть одной моделью — сейчас это bge-m3. Edge Function для поиска больше не используется. Открытый сервис эмбеддингов может временно отдавать `503` — клиент делает до 3 попыток, при неудаче пользователь видит ошибку поиска.
+
+Заполнение таблицы эмбеддингов — `scripts/backfill-embeddings.mjs` (по умолчанию bge-m3: `POST /v1/embeddings` → upsert в `template_embeddings` по `template_id`; для `EMBEDDING_PROVIDER=gigachat` — OAuth на `ngw.devices.sberbank.ru:9443/api/v2/oauth` → `POST https://api.giga.chat/v1/embeddings`):
 
 ```bash
 pnpm backfill:embeddings              # только шаблоны без эмбеддинга
@@ -176,9 +187,9 @@ pnpm backfill:embeddings -- --limit=5 # пробный прогон
 
 Порядок полей, из которых собирается текст (`COMPLAINTS → ANAMNESIS → OBJECTIVELY → LOCAL_STATUS`), зафиксирован в `src/lib/embeddingSource.ts`. Если поменять порядок или модель — нужна полная переиндексация (`--force`).
 
-Размерности векторов GigaChat: `Embeddings` и `Embeddings-2` — 1024, `EmbeddingsGigaR` — 2560. Тип колонки `embedding` и параметры функций `search_disease_templates` / `upsert_disease_template_embedding` должны совпадать с выбранной моделью, иначе векторный поиск упадёт на несовпадении размерности.
+Размерности векторов: `bge-m3` — 1024, `Embeddings` / `Embeddings-2` — 1024, `EmbeddingsGigaR` — 2560. Тип колонки `embedding` и параметры функции `search_disease_templates` должны совпадать с выбранной моделью, иначе векторный поиск упадёт на несовпадении размерности.
 
-Модель в скрипте и в Edge Function обязана быть одной: `<=>` сравнивает векторы одного пространства, иначе похожесть бессмысленна.
+Модель в скрипте и в клиенте (`src/DB/consultant.ts`) обязана быть одной: `<=>` сравнивает векторы одного пространства, иначе похожесть бессмысленна.
 
 ## Правила разработки
 
@@ -201,8 +212,8 @@ pnpm backfill:embeddings -- --limit=5 # пробный прогон
 - Правки формы копят в черновиках и применяют одним `handleSave()`, затем перезагружают данные с сервера; патч формируется только из реально изменённых полей.
 - Тяжёлые справочники кэшируются в памяти модуля (`parentCache` в `src/DB/diagnosisCard.ts`, `cache` в `src/DB/routes.ts`) и сбрасываются `resetParentCache()` / `clearRoutesCache()`.
 - Асинхронные эффекты защищают от «гонки» флагом `alive` или счётчиком `reqIdRef.current`; поиск — дебаунс 300 мс и минимальная длина строки 2 символа (для консультанта и ассистента — 3).
-- Любые изменения дерева/карты после сохранения требуют явной перезагрузки затронутой ветки (`reloadRoots`, `reloadChildren`, `reloadMedications`).
-- Режим редактирования доступен только аутентифицированному пользователю: перед переходом в правку проверяется `supabase.auth.getSession()`, иначе открывается `EditorLogin`.
+- Любые изменения карты после сохранения требуют явной перезагрузки данных (`reloadMedications`).
+- Режим редактирования карты доступен только аутентифицированному пользователю: перед переходом в правку проверяется `supabase.auth.getSession()`, иначе открывается `EditorLogin`.
 
 ### Тесты
 
@@ -217,7 +228,7 @@ Vitest (`vitest.config.ts`, окружение `jsdom`, setup `src/test/setup.ts
 
 ### Требования к бэкенду
 
-В Supabase должны существовать перечисленные таблицы, RLS-политики на `INSERT/UPDATE/DELETE` для аутентифицированных пользователей (иначе ошибка `42501`), RPC `get_routes`, `upsert_disease_template_embedding`, `search_disease_templates` и Edge Function `supabase_consultant`.
+В Supabase должны существовать перечисленные таблицы, RLS-политики на `INSERT/UPDATE/DELETE` для аутентифицированных пользователей (иначе ошибка `42501`), RPC `get_routes` и `search_disease_templates`.
 
 Переменные окружения и настройки Supabase в репозиторий не коммитить (`.env`, каталог `DB/` в `.gitignore`).
 

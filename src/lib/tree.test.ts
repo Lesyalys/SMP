@@ -5,7 +5,6 @@ import {
   filterRootsWithChildren,
   isKnownLeaf,
   nodeDepthClass,
-  parentNodeId,
   withChildren,
   type TreeNodes,
 } from "./tree.ts";
@@ -57,16 +56,6 @@ describe("isKnownLeaf", () => {
   it("лист — ID отсутствует среди родителей после загрузки", () => {
     expect(isKnownLeaf(1, true, new Set([2]))).toBe(true);
     expect(isKnownLeaf(2, true, new Set([2]))).toBe(false);
-  });
-});
-
-describe("parentNodeId", () => {
-  it("приводит строковый ID_PARENT к числу", () => {
-    expect(parentNodeId({ ID_PARENT: "12" })).toBe(12);
-  });
-
-  it("null для корня", () => {
-    expect(parentNodeId({ ID_PARENT: null })).toBeNull();
   });
 });
 

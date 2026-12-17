@@ -26,6 +26,7 @@ skills-lock.json
 eslint.config.js
 tsconfig.json
 tsconfig.json/*
+data_complate/*
 
 # Database
 DB/

@@ -118,25 +118,6 @@ export type DiagnosisCard = {
 /** Результат операции слоя данных без возвращаемых данных. */
 export type ActionResult = { ok: boolean; error?: string };
 
-/** Результат удаления поддерева МКБ-10. */
-export type DeleteSubtreeResult = {
-  ok: boolean;
-  deleted: number;
-  error?: string;
-};
-
-/** Патч редактирования узла МКБ-10. */
-export type Icd10NodePatch = {
-  MKB_CODE?: string;
-  MKB_NAME?: string;
-  REC_CODE?: string;
-};
-
-/** Данные для создания узла МКБ-10. */
-export type CreateIcd10Payload = Icd10NodePatch & {
-  parentId: number | null;
-};
-
 /** Патч препарата ATX_AMBULANCE. */
 export type AtxAmbulancePatch = Partial<
   Pick<AtxAmbulanceShort, "NAME" | "UNIT" | "CONTENT" | "RECIPE">

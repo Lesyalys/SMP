@@ -8,7 +8,12 @@ type ButtonProps = {
 };
 
 /** Тёмная основная кнопка (классы из src/index.css). */
-export function PrimaryButton({ onClick, children, disabled, title }: ButtonProps) {
+export function PrimaryButton({
+  onClick,
+  children,
+  disabled,
+  title,
+}: ButtonProps) {
   return (
     <button
       type="button"
@@ -23,7 +28,11 @@ export function PrimaryButton({ onClick, children, disabled, title }: ButtonProp
 }
 
 /** Кнопка «Удалить / Восстановить» для строк черновика. */
-export function DeleteToggleButton({ onClick, deleted, label = "Удалить" }: {
+export function DeleteToggleButton({
+  onClick,
+  deleted,
+  label = "Удалить",
+}: {
   onClick: () => void;
   deleted: boolean;
   label?: string;
@@ -44,7 +53,11 @@ export function DeleteToggleButton({ onClick, deleted, label = "Удалить" 
 }
 
 /** Пунктирная кнопка «+ Добавить …». */
-export function AddButton({ onClick, children, size = "md" }: ButtonProps & {
+export function AddButton({
+  onClick,
+  children,
+  size = "md",
+}: ButtonProps & {
   size?: "sm" | "md";
 }) {
   return (
@@ -52,9 +65,7 @@ export function AddButton({ onClick, children, size = "md" }: ButtonProps & {
       type="button"
       onClick={onClick}
       className={`w-full rounded-lg border border-dashed border-emerald-400 bg-emerald-50 font-bold text-emerald-700 hover:bg-emerald-100 ${
-        size === "sm"
-          ? "py-1.5 text-[11.5px]"
-          : "py-2 text-[12px]"
+        size === "sm" ? "py-1.5 text-[11.5px]" : "py-2 text-[12px]"
       }`}
     >
       {children}
@@ -62,16 +73,17 @@ export function AddButton({ onClick, children, size = "md" }: ButtonProps & {
   );
 }
 
-/** Небольшая иконка-действие в строке дерева. */
-export function IconButton({ onClick, title, children, tone = "neutral" }: ButtonProps & {
-  tone?: "neutral" | "add" | "edit" | "hide" | "show" | "delete";
+/** Небольшая иконка-действие в строке списка. */
+export function IconButton({
+  onClick,
+  title,
+  children,
+  tone = "neutral",
+}: ButtonProps & {
+  tone?: "neutral" | "delete";
 }) {
   const tones: Record<string, string> = {
     neutral: "text-slate-600 hover:bg-slate-50",
-    add: "text-emerald-700 hover:bg-emerald-50",
-    edit: "text-[#356181] hover:bg-slate-50",
-    hide: "text-amber-700 hover:bg-amber-50",
-    show: "text-sky-700 hover:bg-sky-50",
     delete: "text-rose-700 hover:bg-rose-50",
   };
   return (

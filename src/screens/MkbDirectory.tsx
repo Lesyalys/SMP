@@ -13,7 +13,7 @@ export default function MkbDirectoryScreen() {
   const [query, setQuery] = useState("");
 
   const search = useDebouncedSearch(query, searchIcd10Direct);
-  const tree = useIcd10Tree({});
+  const tree = useIcd10Tree();
 
   return (
     <main className="call-card">
@@ -26,17 +26,7 @@ export default function MkbDirectoryScreen() {
         query={query}
         subtitle="Полный перечень кодов из справочника МКБ-10"
         title="Справочник кодов МКБ-10"
-      >
-        <div className="mt-2 flex gap-2">
-          <button
-            className="call-card__btn-edit"
-            onClick={() => navigate("/mkb/editor")}
-            type="button"
-          >
-            Редактировать дерево
-          </button>
-        </div>
-      </CatalogHeader>
+      />
 
       <div className="call-card__body">
         <MkbTreeSection

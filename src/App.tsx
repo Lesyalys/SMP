@@ -11,7 +11,6 @@ import MenuScreen from "./screens/Home";
 import CallCardScreen from "./screens/CallCardScreen";
 import ConsultantScreen from "./screens/ConsultantScreen";
 import MkbDirectoryScreen from "./screens/MkbDirectory.tsx";
-import MkbEditorScreen from "./screens/MkbEditorScreen.tsx";
 import AtxDirectoryScreen from "./screens/AtxDirectoryScreen.tsx";
 import AssistantScreen from "./screens/AssistantScreen.tsx";
 import type { Icd10Item } from "./types/db.ts";
@@ -26,18 +25,6 @@ function CallCardRoute() {
     <CallCardScreen
       onBack={() => navigate(-1)}
       initialSelected={state.initialSelected ?? null}
-    />
-  );
-}
-
-function MkbEditorRoute() {
-  const navigate = useNavigate();
-  return (
-    <MkbEditorScreen
-      onBack={() => navigate("/mkb")}
-      onOpenCallCard={(item) =>
-        navigate("/call", { state: { initialSelected: item } })
-      }
     />
   );
 }
@@ -60,7 +47,6 @@ export default function App() {
           <Route path="/" element={<MenuScreen />} />
           <Route path="/call" element={<CallCardRoute />} />
           <Route path="/mkb" element={<MkbDirectoryScreen />} />
-          <Route path="/mkb/editor" element={<MkbEditorRoute />} />
           <Route path="/medications" element={<AtxDirectoryRoute />} />
           <Route path="/assistant" element={<AssistantRoute />} />
           <Route

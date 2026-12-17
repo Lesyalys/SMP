@@ -1,6 +1,5 @@
 // src/lib/tree.ts
 import { ALLOWED_ROOT_LEAVES } from "./constants.ts";
-import { parseId } from "./number.ts";
 import type { Icd10Item } from "../types/db.ts";
 
 /** Ключ корневого уровня в кэше детей. */
@@ -39,11 +38,6 @@ export function isKnownLeaf(
   parentIds: ReadonlySet<number>,
 ): boolean {
   return parentIdsLoaded && !parentIds.has(id);
-}
-
-/** ID родителя узла как число (null — корень). */
-export function parentNodeId(item: Pick<Icd10Item, "ID_PARENT">): number | null {
-  return parseId(item.ID_PARENT);
 }
 
 /** Класс отступа узла дерева (CSS живёт в src/index.css). */

@@ -82,10 +82,3 @@ export type DraftsState = {
   deletedMeds: number[];
   deletedConditions: Array<{ medId: number; linkId: number }>;
 };
-
-/** Форма узла дерева МКБ-10 в редакторе. */
-export type Icd10NodeForm = {
-  MKB_CODE: string;
-  MKB_NAME: string;
-  REC_CODE: string;
-};
