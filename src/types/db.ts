@@ -161,4 +161,7 @@ export type ConsultantResult = {
   mkbCode: string | null;
   mkbName: string | null;
   icd10Id: number | null;
+  /** Узел ICD10 нужен, чтобы открыть найденную карту на экране карты вызова. */
+  idParent: string | null;
+  recCode: string;
 };

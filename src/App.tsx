@@ -13,6 +13,7 @@ import ConsultantScreen from "./screens/ConsultantScreen";
 import MkbDirectoryScreen from "./screens/MkbDirectory.tsx";
 import AtxDirectoryScreen from "./screens/AtxDirectoryScreen.tsx";
 import AssistantScreen from "./screens/AssistantScreen.tsx";
+import { toIcd10Item } from "./lib/consultant.ts";
 import type { Icd10Item } from "./types/db.ts";
 
 function CallCardRoute() {
@@ -36,7 +37,15 @@ function AtxDirectoryRoute() {
 
 function AssistantRoute() {
   const navigate = useNavigate();
-  return <AssistantScreen onBack={() => navigate("/")} />;
+  return (
+    <AssistantScreen
+      onBack={() => navigate("/")}
+      onOpenCard={(result) => {
+        const item = toIcd10Item(result);
+        if (item) navigate("/call", { state: { initialSelected: item } });
+      }}
+    />
+  );
 }
 
 export default function App() {

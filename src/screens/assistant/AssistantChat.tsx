@@ -5,17 +5,20 @@ import AssistantExamples from "./AssistantExamples.tsx";
 import AssistantMessage from "./AssistantMessage.tsx";
 import { ASSISTANT_GREETING } from "../../lib/chat.ts";
 import type { ChatMessage } from "../../types/chat.ts";
+import type { ConsultantResult } from "../../types/db.ts";
 
 type Props = {
   messages: ChatMessage[];
   pending: boolean;
   onPickExample: (text: string) => void;
+  onOpenCard?: (result: ConsultantResult) => void;
 };
 
 export default function AssistantChat({
   messages,
   pending,
   onPickExample,
+  onOpenCard,
 }: Props) {
   const endRef = useRef<HTMLDivElement | null>(null);
 
@@ -31,7 +34,11 @@ export default function AssistantChat({
         <AssistantExamples onPick={onPickExample} />
       ) : (
         messages.map((message) => (
-          <AssistantMessage key={message.id} message={message} />
+          <AssistantMessage
+            key={message.id}
+            message={message}
+            onOpenCard={onOpenCard}
+          />
         ))
       )}
 

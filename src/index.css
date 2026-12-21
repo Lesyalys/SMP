@@ -1305,10 +1305,37 @@ button {
 }
 
 .assistant-results__item {
+  margin: 0;
+}
+
+.assistant-results__btn {
+  display: block;
+  width: 100%;
   padding: 0.5rem 0.625rem;
   border: 1px solid #e3ddf7;
   border-radius: 10px;
   background: #faf8ff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.assistant-results__btn:hover:not(:disabled) {
+  border-color: #b9a8ef;
+  background: #f3efff;
+}
+
+.assistant-results__btn:focus-visible {
+  outline: 2px solid #7c5cdc;
+  outline-offset: 1px;
+}
+
+.assistant-results__btn:disabled {
+  cursor: default;
+  opacity: 0.75;
 }
 
 .assistant-results__head {
@@ -1335,10 +1362,30 @@ button {
 }
 
 .assistant-results__name {
+  display: block;
   margin: 0.25rem 0 0;
   font-size: 13px;
   font-weight: 600;
   color: #211c40;
+}
+
+.assistant-results__snippet {
+  display: -webkit-box;
+  margin: 0.25rem 0 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #5c5677;
+}
+
+.assistant-results__hint {
+  display: block;
+  margin-top: 0.375rem;
+  font-size: 11px;
+  font-weight: 700;
+  color: #6d4cc3;
 }
 
 /* --- Поле ввода --- */

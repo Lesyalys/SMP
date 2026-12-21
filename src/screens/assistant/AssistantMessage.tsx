@@ -2,12 +2,14 @@
 /** Пузырь сообщения чата: вопрос пользователя или ответ ассистента. */
 import AssistantResults from "./AssistantResults.tsx";
 import type { ChatMessage } from "../../types/chat.ts";
+import type { ConsultantResult } from "../../types/db.ts";
 
 type Props = {
   message: ChatMessage;
+  onOpenCard?: (result: ConsultantResult) => void;
 };
 
-export default function AssistantMessage({ message }: Props) {
+export default function AssistantMessage({ message, onOpenCard }: Props) {
   const isUser = message.role === "user";
   const theme = isUser
     ? "assistant-message--user"
@@ -16,8 +18,12 @@ export default function AssistantMessage({ message }: Props) {
 
   return (
     <div className={`assistant-message ${theme}${failed}`}>
-      {message.text && <p className="assistant-message__text">{message.text}</p>}
-      {!isUser && <AssistantResults results={message.results} />}
+      {message.text && (
+        <p className="assistant-message__text">{message.text}</p>
+      )}
+      {!isUser && (
+        <AssistantResults onOpenCard={onOpenCard} results={message.results} />
+      )}
     </div>
   );
 }

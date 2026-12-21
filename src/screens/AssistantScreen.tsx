@@ -1,14 +1,16 @@
 // src/screens/AssistantScreen.tsx
-/** Экран «Ассистент»: чат с подбором карт по жалобам/анамнезу (поиск подключается отдельно). */
+/** Экран «Ассистент»: чат с подбором карт по жалобам/анамнезу. */
 import AssistantChat from "./assistant/AssistantChat.tsx";
 import AssistantComposer from "./assistant/AssistantComposer.tsx";
 import { useAssistantChat } from "../hooks/useAssistantChat.ts";
+import type { ConsultantResult } from "../types/db.ts";
 
 type Props = {
   onBack: () => void;
+  onOpenCard?: (result: ConsultantResult) => void;
 };
 
-export default function AssistantScreen({ onBack }: Props) {
+export default function AssistantScreen({ onBack, onOpenCard }: Props) {
   const { messages, pending, send, reset } = useAssistantChat();
 
   return (
@@ -51,6 +53,7 @@ export default function AssistantScreen({ onBack }: Props) {
 
       <AssistantChat
         messages={messages}
+        onOpenCard={onOpenCard}
         onPickExample={(text) => void send(text)}
         pending={pending}
       />

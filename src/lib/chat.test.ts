@@ -18,6 +18,8 @@ const result: ConsultantResult = {
   mkbCode: "J03.9",
   mkbName: "Острый тонзиллит",
   icd10Id: 12,
+  idParent: "10",
+  recCode: "01.02",
 };
 
 describe("isAssistantQueryValid", () => {
@@ -42,7 +44,10 @@ describe("createUserMessage", () => {
 
 describe("createAssistantMessage", () => {
   it("берёт текст и найденные карты", () => {
-    const message = createAssistantMessage({ text: "  Найдено  ", results: [result] });
+    const message = createAssistantMessage({
+      text: "  Найдено  ",
+      results: [result],
+    });
     expect(message.role).toBe("assistant");
     expect(message.text).toBe("Найдено");
     expect(message.results).toEqual([result]);

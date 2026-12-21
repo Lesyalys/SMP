@@ -15,6 +15,8 @@ const result: ConsultantResult = {
   mkbCode: "J03",
   mkbName: "Острый тонзиллит",
   icd10Id: 42,
+  idParent: "10",
+  recCode: "01.02",
 };
 
 describe("ConsultantResultCard", () => {
