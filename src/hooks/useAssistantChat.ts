@@ -1,17 +1,27 @@
 // src/hooks/useAssistantChat.ts
 /** Состояние чата ассистента: сообщения, ожидание ответа, отправка запроса. */
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { askAssistant } from "../DB/assistant.ts";
 import {
   createAssistantMessage,
   createUserMessage,
   isAssistantQueryValid,
 } from "../lib/chat.ts";
+import {
+  clearChatMessages,
+  loadChatMessages,
+  saveChatMessages,
+} from "../lib/chatStorage.ts";
 import type { ChatMessage } from "../types/chat.ts";
 
 export function useAssistantChat() {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>(loadChatMessages);
   const [pending, setPending] = useState(false);
+
+  /** Диалог переживает переход к карте и возврат назад. */
+  useEffect(() => {
+    saveChatMessages(messages);
+  }, [messages]);
 
   /** Отправить запрос: возвращает true, если сообщение принято. */
   const send = useCallback(async (text: string) => {
@@ -27,6 +37,7 @@ export function useAssistantChat() {
 
   /** Очистить диалог. */
   const reset = useCallback(() => {
+    clearChatMessages();
     setMessages([]);
     setPending(false);
   }, []);

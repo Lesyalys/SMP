@@ -1,11 +1,18 @@
 // src/components/medications/DoseCalculator.tsx
 import { useState } from "react";
-import { calcDose, doseModeLabel, parseWeight } from "../../lib/dose.ts";
+import {
+  doseModeLabel,
+  isWeightDose,
+  parseWeight,
+  resolveDose,
+} from "../../lib/dose.ts";
 import type { DoseMode } from "../../lib/dose.ts";
 
 type Props = {
   doseA: number | null;
   doseC: number | null;
+  /** Тип препарата (UNIT): от веса считается только «амп», остальные — статически. */
+  unit?: string | null;
   /** Без пояснения про формулу. */
   compact?: boolean;
 };
@@ -15,14 +22,16 @@ const MODES: Array<[DoseMode, string]> = [
   ["child", "Ребёнок"],
 ];
 
-/** Калькулятор дозы «доза × вес». */
-export default function DoseCalculator({ doseA, doseC, compact }: Props) {
+/** Калькулятор дозы: по весу для ампул, статический — для остальных форм. */
+export default function DoseCalculator({ doseA, doseC, unit, compact }: Props) {
   const [mode, setMode] = useState<DoseMode>("adult");
   const [weight, setWeight] = useState("");
 
+  const byWeight = isWeightDose(unit);
   const weightKg = parseWeight(weight);
   const baseDose = mode === "adult" ? doseA : doseC;
-  const result = calcDose(baseDose, weightKg);
+  const result = resolveDose(baseDose, weightKg, unit);
+  const unitLabel = unit?.trim() || null;
 
   return (
     <div className="rounded-lg border border-dashed border-[#c7d2fe] bg-[#eef2ff] px-3 py-2">
@@ -44,37 +53,42 @@ export default function DoseCalculator({ doseA, doseC, compact }: Props) {
           ))}
         </div>
 
-        <label className="flex items-center gap-2">
-          <span className="text-[12px] font-semibold text-slate-600">Вес</span>
-          <input
-            className="w-20 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-[13px] font-semibold text-[#13263c] outline-none focus:border-[#356181]"
-            inputMode="decimal"
-            min={0}
-            onChange={(e) => setWeight(e.target.value)}
-            placeholder="кг"
-            step="0.1"
-            type="number"
-            value={weight}
-          />
-          <span className="text-[12px] text-slate-400">кг</span>
-        </label>
+        {byWeight && (
+          <label className="flex items-center gap-2">
+            <span className="text-[12px] font-semibold text-slate-600">
+              Вес
+            </span>
+            <input
+              className="w-20 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-[13px] font-semibold text-[#13263c] outline-none focus:border-[#356181]"
+              inputMode="decimal"
+              min={0}
+              onChange={(e) => setWeight(e.target.value)}
+              placeholder="кг"
+              step="0.1"
+              type="number"
+              value={weight}
+            />
+            <span className="text-[12px] text-slate-400">кг</span>
+          </label>
+        )}
       </div>
 
       <div className="mt-2">
-        {weightKg <= 0 && (
+        {byWeight && weightKg <= 0 && (
           <p className="text-[11.5px] text-slate-500">
             Введите вес, чтобы рассчитать дозу
           </p>
         )}
-        {weightKg > 0 && baseDose == null && (
+        {(!byWeight || weightKg > 0) && baseDose == null && (
           <p className="text-[11.5px] text-slate-500">
             Для режима «{doseModeLabel(mode)}» доза не задана
           </p>
         )}
-        {weightKg > 0 && baseDose != null && result != null && (
+        {byWeight && weightKg > 0 && baseDose != null && result != null && (
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <span className="text-[11.5px] text-slate-500">
-              {doseModeLabel(mode)}: <strong>{baseDose}</strong> × {weightKg} кг =
+              {doseModeLabel(mode)}: <strong>{baseDose}</strong> × {weightKg} кг
+              =
             </span>
             <span className="text-[15px] font-extrabold text-[#173653]">
               {result}
@@ -82,11 +96,31 @@ export default function DoseCalculator({ doseA, doseC, compact }: Props) {
             <span className="text-[11px] text-slate-400">(расчётная доза)</span>
           </div>
         )}
+        {!byWeight && baseDose != null && result != null && (
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+            <span className="text-[11.5px] text-slate-500">
+              {doseModeLabel(mode)}:
+            </span>
+            <span className="text-[15px] font-extrabold text-[#173653]">
+              {result}
+            </span>
+            {unitLabel && (
+              <span className="text-[12px] font-semibold text-slate-600">
+                {unitLabel}
+              </span>
+            )}
+            <span className="text-[11px] text-slate-400">
+              (фиксированная доза)
+            </span>
+          </div>
+        )}
       </div>
 
       {!compact && (
         <p className="mt-1 text-[11px] text-slate-400">
-          Расчёт по весу: доза препарата × вес. Тестовая формула.
+          {byWeight
+            ? "Расчёт по весу: доза препарата × вес."
+            : "Доза фиксированная и не зависит от веса."}
         </p>
       )}
     </div>

@@ -1,6 +1,46 @@
 // src/lib/dose.test.ts
 import { describe, expect, it } from "vitest";
-import { calcDose, doseModeLabel, parseWeight } from "./dose.ts";
+import {
+  calcDose,
+  doseModeLabel,
+  isWeightDose,
+  parseWeight,
+  resolveDose,
+} from "./dose.ts";
+
+describe("isWeightDose", () => {
+  it("только ампулы считаются по весу", () => {
+    expect(isWeightDose("амп")).toBe(true);
+    expect(isWeightDose(" Амп. ")).toBe(true);
+  });
+
+  it("остальные формы и пустое значение — статическая доза", () => {
+    expect(isWeightDose("таб")).toBe(false);
+    expect(isWeightDose("супп")).toBe(false);
+    expect(isWeightDose("фл")).toBe(false);
+    expect(isWeightDose("аэр")).toBe(false);
+    expect(isWeightDose(null)).toBe(false);
+    expect(isWeightDose(undefined)).toBe(false);
+  });
+});
+
+describe("resolveDose", () => {
+  it("для ампул умножает дозу на вес", () => {
+    expect(resolveDose(2, 70, "амп")).toBe(140);
+  });
+
+  it("для таблеток и других форм возвращает статическую дозу", () => {
+    expect(resolveDose(1, 70, "таб")).toBe(1);
+    expect(resolveDose(1, 3, "таб")).toBe(1);
+    expect(resolveDose(2, 70, "супп")).toBe(2);
+    expect(resolveDose(0.5, 70, null)).toBe(0.5);
+  });
+
+  it("возвращает null без дозы", () => {
+    expect(resolveDose(null, 70, "таб")).toBeNull();
+    expect(resolveDose(null, 70, "амп")).toBeNull();
+  });
+});
 
 describe("calcDose", () => {
   it("умножает базовую дозу на вес", () => {

@@ -21,13 +21,17 @@ export default function MedicationReadonlyCard({
             </span>
           )}
           {medication.unit && (
-            <span className="text-[11px] text-slate-500">{medication.unit}</span>
+            <span className="text-[11px] text-slate-500">
+              {medication.unit}
+            </span>
           )}
         </div>
       </div>
 
       {medication.content && (
-        <p className="mt-0.5 text-[11.5px] text-slate-500">{medication.content}</p>
+        <p className="mt-0.5 text-[11.5px] text-slate-500">
+          {medication.content}
+        </p>
       )}
 
       {medication.recipe && (
@@ -43,7 +47,9 @@ export default function MedicationReadonlyCard({
               className="rounded-lg border border-slate-200 bg-white px-3 py-2"
               key={c.linkId}
             >
-              {c.condition && <p className="text-[12px] text-slate-700">{c.condition}</p>}
+              {c.condition && (
+                <p className="text-[12px] text-slate-700">{c.condition}</p>
+              )}
               {c.routes && (
                 <p className="mt-0.5 text-[12px] text-slate-700">
                   <span className="font-semibold text-slate-600">
@@ -54,7 +60,11 @@ export default function MedicationReadonlyCard({
               )}
               {(c.doseA != null || c.doseC != null) && (
                 <div className="mt-1">
-                  <DoseCalculator doseA={c.doseA} doseC={c.doseC} />
+                  <DoseCalculator
+                    doseA={c.doseA}
+                    doseC={c.doseC}
+                    unit={medication.unit}
+                  />
                 </div>
               )}
               {c.priority && (

@@ -36,7 +36,8 @@ client_smp/
 ├── eslint.config.js         # flat config: js + typescript-eslint + react-hooks + react-refresh
 ├── vitest.config.ts         # окружение тестов (jsdom + setup)
 ├── scripts/
-│   └── backfill-embeddings.mjs  # заполнение template_embeddings (bge-m3 / GigaChat)
+│   ├── backfill-embeddings.mjs  # заполнение template_embeddings (bge-m3 / GigaChat)
+│   └── certs/russian_trusted_root_ca.pem # корневой сертификат Минцифры для GigaChat (не в git)
 ├── public/assets/           # статика (фон medic.jpeg, favicon)
 ├── TODO.md                  # журнал задач продукта
 └── src/
@@ -51,9 +52,10 @@ client_smp/
     ├── lib/                 # чистые функции без React и Supabase (+ *.test.ts)
     │   ├── constants.ts     # EMPTY, лимиты поиска, ALLOWED_ROOT_LEAVES, MAX_ANCESTOR_DEPTH
     │   ├── chat.ts          # сборка сообщений чата ассистента
+    │   ├── chatStorage.ts   # сохранение диалога в sessionStorage (возврат из карты)
     │   ├── consultant.ts    # результат поиска → узел ICD10 для перехода к карте
     │   ├── embeddingSource.ts # текст шаблона для эмбеддинга
-    │   ├── dose.ts          # calcDose / parseWeight
+    │   ├── dose.ts          # доза по весу для ампул, статическая для остальных форм
     │   ├── normalize.ts     # строки БД → MedicationView
     │   ├── templateDraft.ts / tacticsDraft.ts / medDraft.ts
     │   ├── tree.ts          # кэш детей, фильтр корней, isKnownLeaf
@@ -71,7 +73,7 @@ client_smp/
     │   ├── routes.ts        # кэш путей введения через RPC get_routes
     │   └── session.ts       # hasActiveSession()
     ├── hooks/               # состояние и сценарии экранов
-    │   ├── useAssistantChat.ts   # чат ассистента
+    │   ├── useAssistantChat.ts   # чат ассистента (диалог переживает переход к карте)
     │   ├── useConsultantSearch.ts # подбор карт консультанта
     │   ├── useDiagnosisCard.ts   # выбор кода, шаблон, препараты, тактики
     │   ├── useCardSave.ts / useCallCardEditor.ts
@@ -113,7 +115,10 @@ VITE_EMBEDDING_MODEL=bge-m3
 EMBEDDING_PROVIDER=bge            # bge (по умолчанию) | gigachat
 EMBEDDING_MODEL=bge-m3            # для bge; у GigaChat — GIGACHAT_MODEL
 EMBEDDING_API_URL=https://lamhieu-lightweight-embeddings.hf.space/v1/embeddings
+# EMBEDDING_API_KEY=<Bearer-токен сервиса эмбеддингов, если требуется>
 EMBEDDING_BATCH=8
+# EMBEDDING_MAX_CHARS=1800        # обрезка текста; по умолчанию bge — без обрезки, GigaChat — 1800
+# SUPABASE_SERVICE_ROLE_KEY=<ключ service_role, если RLS не пускает anon на запись>
 
 # GigaChat (только при EMBEDDING_PROVIDER=gigachat)
 GIGACHAT_AUTHORIZATION_KEY=<ключ авторизации GigaChat>
@@ -121,7 +126,7 @@ GIGACHAT_SCOPE=GIGACHAT_API_PERS
 GIGACHAT_MODEL=Embeddings-2
 GIGACHAT_API_URL=https://api.giga.chat
 GIGACHAT_OAUTH_URL=https://ngw.devices.sberbank.ru:9443/api/v2
-# GIGACHAT_CA_CERT=<путь к корневому сертификату Минцифры>
+# GIGACHAT_CA_CERT=<путь к корневому сертификату Минцифры; по умолчанию scripts/certs/russian_trusted_root_ca.pem>
 ```
 
 Без `VITE_SUPABASE_*` приложение падает на старте с осмысленной ошибкой из `src/DB/supabase.ts`.
@@ -146,16 +151,16 @@ pnpm deploy        # публикация dist/ в GitHub Pages (gh-pages)
 
 Таблицы читаются/пишутся напрямую через PostgREST из модулей `src/DB/`:
 
-| Таблица                       | Роль                                                      | Поля, используемые в коде                                                                                    |
-| ----------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `ICD10`                       | Полное справочное дерево МКБ-10                           | `ID`, `MKB_CODE`, `MKB_NAME`, `ID_PARENT` (**строка**), `REC_CODE` (путь вида `09.02`), `ACTUAL` (1 — виден) |
-| `SMP_ICD10`                   | Подмножество кодов, используемых в СМП                    | `id`, `icd10_id`, `is_active`, `note`, `DISEASE_TEMPLATES_ID`                                                |
-| `DISEASE_TEMPLATES`           | Шаблон текста карты                                       | `ID`, `COMPLAINTS`, `ANAMNESIS`, `OBJECTIVELY`, `LOCAL_STATUS`                                               |
-| `ATX_AMBULANCE`               | Препараты и группы АТХ (`LEVEL` 1 — группа, 2 — препарат) | `ID`, `NAME`, `UNIT`, `CONTENT`, `RECIPE`, `ATX_ID`, `PARENT_RECID`, `LEVEL`                                 |
-| `АТХ`                         | Справочник МНН (имя таблицы на кириллице)                 | `RECID`, `ATC_CODE`, `ATC_NAME`, `ATC_NAME_ENG`                                                              |
-| `TACTIK`                      | Условия/параметры назначения препарата                    | `ID`, `ROUTES`, `CONDITION`, `DOSE_A` (взрослый), `DOSE_C` (ребёнок), `PRIORITY`                             |
-| `DIAGNOSIS_MEDICATION_TACTIC` | Связка «диагноз ↔ препарат ↔ тактика»                     | `ID`, `ICD10_ID`, `AMBULANCE_ID`, `TACTIK_ID`, `TACTIK_TEXT`                                                 |
-| `template_embeddings`         | Векторы шаблонов для RAG-поиска                           | `template_id`, `embedding vector(1024)`, `content`, `updated_at`                                             |
+| Таблица                       | Роль                                                      | Поля, используемые в коде                                                                                                     |
+| ----------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `ICD10`                       | Полное справочное дерево МКБ-10                           | `ID`, `MKB_CODE`, `MKB_NAME`, `ID_PARENT` (**строка**), `REC_CODE` (иерархический путь вида `1001J039`), `ACTUAL` (1 — виден) |
+| `SMP_ICD10`                   | Подмножество кодов, используемых в СМП                    | `id`, `icd10_id`, `is_active`, `note`, `DISEASE_TEMPLATES_ID`                                                                 |
+| `DISEASE_TEMPLATES`           | Шаблон текста карты                                       | `ID`, `COMPLAINTS`, `ANAMNESIS`, `OBJECTIVELY`, `LOCAL_STATUS`                                                                |
+| `ATX_AMBULANCE`               | Препараты и группы АТХ (`LEVEL` 1 — группа, 2 — препарат) | `ID`, `NAME`, `UNIT`, `CONTENT`, `RECIPE`, `RECOMMENDATIONS`, `ATX_ID`, `PARENT_RECID`, `LEVEL`                               |
+| `АТХ`                         | Справочник МНН (имя таблицы на кириллице)                 | `RECID`, `ATC_CODE`, `ATC_NAME`, `ATC_NAME_ENG`                                                                               |
+| `TACTIK`                      | Условия/параметры назначения препарата                    | `ID`, `ROUTES`, `CONDITION`, `DOSE_A` (взрослый), `DOSE_C` (ребёнок), `PRIORITY`                                              |
+| `DIAGNOSIS_MEDICATION_TACTIC` | Связка «диагноз ↔ препарат ↔ тактика»                     | `ID`, `ICD10_ID`, `AMBULANCE_ID`, `TACTIK_ID`, `TACTIK_TEXT`                                                                  |
+| `template_embeddings`         | Векторы шаблонов для RAG-поиска                           | `template_id`, `embedding vector(1024)`, `content`, `updated_at`                                                              |
 
 Дополнительно на стороне Supabase:
 
@@ -175,10 +180,14 @@ pnpm deploy        # публикация dist/ в GitHub Pages (gh-pages)
 Поиск карт выполняет `lookupTemplates()` из `src/DB/consultant.ts` (его вызывают и `src/DB/assistant.ts`, и `useConsultantSearch`):
 
 1. клиент считает эмбеддинг текста запроса моделью **bge-m3** через открытый сервис `POST https://lamhieu-lightweight-embeddings.hf.space/v1/embeddings` (вектор 1024);
-2. вызывает RPC `search_disease_templates(query_embedding, match_threshold, match_count)` по таблице `template_embeddings`;
+2. вызывает RPC `search_disease_templates(query_embedding, match_threshold, match_count)` по таблице `template_embeddings` (порог `MATCH_THRESHOLD = 0.5`, лимит `MATCH_COUNT = 10`);
 3. подтягивает код и название МКБ-10 найденных шаблонов из `SMP_ICD10` → `ICD10` (`is_active = true`), включая `ID_PARENT` и `REC_CODE`.
 
-Каждый результат в чате — кликабельная карточка: код, название, процент похожести и фрагменты (жалобы, анамнез, объективно, локальный статус). Клик по карточке открывает готовую карту на `/call` (`toIcd10Item` из `src/lib/consultant.ts` передаёт код в `location.state.initialSelected`).
+`lookupTemplates()` возвращает `{ ok, results, error? }` (`ConsultantLookup`) — экраны различают «ничего не найдено» и сбой; `findTemplates()` — обёртка, возвращающая только список; `askAssistant()` (`src/DB/assistant.ts`) формирует текст ответа чата («Найдено совпадений: N» / «Похожих карт не найдено…») и передаёт результаты в `ChatMessage`.
+
+Каждый результат в чате — кликабельная карточка: код, название, процент похожести (`similarityPercent`) и фрагменты (жалобы, анамнез, объективно, локальный статус). Клик по карточке открывает готовую карту на `/call` (`toIcd10Item` из `src/lib/consultant.ts` передаёт узел `Icd10Item` в `location.state.initialSelected`); без привязки к коду МКБ-10 карточка недоступна для перехода.
+
+Диалог сохраняется в `sessionStorage` (`src/lib/chatStorage.ts`), поэтому при возврате назад из карты переписка и все найденные карты остаются на месте — можно открыть другую. «Новый диалог» очищает хранилище.
 
 Эмбеддинг запроса и эмбеддинги таблицы должны быть одной моделью — сейчас это bge-m3. Edge Function для поиска больше не используется.
 
@@ -242,5 +251,7 @@ Vitest (`vitest.config.ts`, окружение `jsdom`, setup `src/test/setup.ts
 ## Известные ограничения
 
 - Транзакций нет: сбой на середине сценария сохранения откатывается вручную, но не атомарно.
+- Эмбеддинг запроса считается внешним публичным сервисом (HF Space): возможны `503` при перегрузке, есть ретраи и резервный адрес; для стабильной работы лучше свой инстанс bge-m3 через `VITE_EMBEDDING_API_URL`.
+- Диалог ассистента хранится в `sessionStorage` — переживает переходы по приложению и перезагрузку вкладки, но не закрытие вкладки/браузера.
 - `TODO.md` — рабочий backlog продукта; при изменении архитектуры обновляйте его вместе с этим файлом.
 - Шрифты подключаются с CDN Figma (`@font-face` в `src/index.css`) — при недоступности CDN срабатывает системный fallback.
