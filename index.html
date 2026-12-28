@@ -5,8 +5,27 @@
     <link rel="icon" type="image/svg+xml" href="/SMP/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Medic — Помощник СМП</title>
-    <script type="module" crossorigin src="/SMP/assets/index-CNuHkiPw.js"></script>
-    <link rel="stylesheet" crossorigin href="/SMP/assets/index-BlRilFau.css">
+    <script>
+      // Тема до первой отрисовки: сохранённая или системная (без вспышки светлого фона).
+      (function () {
+        try {
+          var theme = localStorage.getItem("medic.theme");
+          if (theme !== "light" && theme !== "dark") {
+            theme =
+              window.matchMedia &&
+              window.matchMedia("(prefers-color-scheme: dark)").matches
+                ? "dark"
+                : "light";
+          }
+          document.documentElement.setAttribute("data-theme", theme);
+          document.documentElement.style.colorScheme = theme;
+        } catch (error) {
+          // Хранилище недоступно — тему применит приложение.
+        }
+      })();
+    </script>
+    <script type="module" crossorigin src="/SMP/assets/index-BDqUZgYD.js"></script>
+    <link rel="stylesheet" crossorigin href="/SMP/assets/index-rqW8Oqo5.css">
   </head>
   <body>
     <div id="root"></div>
